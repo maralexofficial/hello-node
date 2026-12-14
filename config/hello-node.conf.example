@@ -1,0 +1,50 @@
+# hello-node configuration — parsed as data, never executed.
+# Copy to /etc/hello-node/config and adjust. Every key is optional;
+# sensible defaults apply when a key is missing.
+
+# --- Branding ---------------------------------------------------------------
+# HEADER_TEXT="MY SERVER"          # banner text (optional)
+# HEADER_FONT="slant"              # figlet font for HEADER_TEXT (optional,
+#                                  # empty = plain text; needs figlet)
+# HEADER_FILE="/etc/hello-node/banner.txt"  # own ASCII banner (wins over figlet)
+
+# Server name: auto = hostname is the server name,
+#              overwrite = manual server name from SERVER_NAME_OVERWRITE.
+SERVER_NAME=auto
+# SERVER_NAME_OVERWRITE="myserver"
+
+# SERVER_ROLE="Production"         # shown next to the server name
+ACCENT_COLOR=cyan                  # black red green yellow blue violet cyan white
+
+# --- Modules ----------------------------------------------------------------
+SHOW_SYSTEM=true
+SHOW_HEALTH=true
+SHOW_DOCKER=true
+SHOW_UPDATES=true
+SHOW_SERVICES=true
+SHOW_LAST_LOGIN=true
+SHOW_PINBOARD=true
+SHOW_MENU=true
+MENU_TIMEOUT=10
+# MENU_USER="alex"                 # menu only for this user (empty = any TTY user)
+
+# --- Resource thresholds (percent) ------------------------------------------
+DISK_WARN_PERCENT=80
+DISK_CRIT_PERCENT=90
+RAM_WARN_PERCENT=80
+RAM_CRIT_PERCENT=90
+SWAP_WARN_PERCENT=80
+SWAP_CRIT_PERCENT=90
+LOAD_WARN_PERCENT=80
+LOAD_CRIT_PERCENT=90
+
+# --- Certificates -------------------------------------------------------------
+CERT_DIR=/etc/letsencrypt/live
+CERT_WARN_DAYS=14
+
+# --- Backup -------------------------------------------------------------------
+# BACKUP_PATH="/var/backups"       # file or directory; empty = no backup block
+BACKUP_MAX_AGE_DAYS=7
+
+# --- Layout -------------------------------------------------------------------
+LAYOUT_MIN_WIDTH=100               # below this width: single column

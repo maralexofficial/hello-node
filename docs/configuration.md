@@ -1,0 +1,69 @@
+# Configuration
+
+Configuration file: `/etc/hello-node/config`
+Format: `KEY=value` per line, `#` comments, optional double quotes.
+The file is parsed as data and never executed; unknown keys are ignored.
+Every key is optional — sensible defaults apply, config only overrides.
+
+## Branding
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `HEADER_TEXT` | empty | Banner text shown at the top |
+| `HEADER_FONT` | empty | figlet font (e.g. `slant`) rendering `HEADER_TEXT` as ASCII art; empty = plain text |
+| `HEADER_FILE` | empty | Path to an ASCII banner file (wins over figlet and `HEADER_TEXT`) |
+| `SERVER_NAME` | `auto` | `auto` = hostname is the server name; `overwrite` = manual name |
+| `SERVER_NAME_OVERWRITE` | empty | Manual server name, wins in `overwrite` mode |
+| `SERVER_ROLE` | empty | Role shown next to the name, e.g. `Production` |
+| `ACCENT_COLOR` | `cyan` | `black red green yellow blue violet cyan white` |
+
+`NO_COLOR` is respected and color support is auto-detected.
+
+With `HEADER_FONT` set, the banner is rendered by
+[figlet](https://www.figlet.org/) **once** — at install/update time and
+by the collector timer — and cached in `/var/cache/hello-node/banner`
+(with a fingerprint of font + text next to it, so changing either
+regenerates it). The MOTD itself only reads the cache and never runs
+figlet at login. If figlet is not installed or the font is unknown, the
+header silently falls back to the plain `HEADER_TEXT`. Invalid font
+names (anything outside `A-Za-z0-9_-`) are ignored the same way.
+
+## Modules
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `SHOW_SYSTEM` | `true` | Uptime, load, RAM, disk, IPs |
+| `SHOW_HEALTH` | `true` | Health block (reboot, updates, Docker, services) |
+| `SHOW_DOCKER` | `true` | Docker line inside health (silent without Docker) |
+| `SHOW_UPDATES` | `true` | Update line inside health |
+| `SHOW_SERVICES` | `true` | Failed-services line inside health |
+| `SHOW_LAST_LOGIN` | `true` | Last login of the current user |
+| `SHOW_PINBOARD` | `true` | Right-hand pinboard column |
+| `SHOW_MENU` | `true` | Interactive menu on a real TTY |
+| `MENU_TIMEOUT` | `10` | Seconds to answer the menu prompt |
+| `MENU_USER` | empty | Menu only for this user (empty = any TTY user) |
+
+## Thresholds (percent)
+
+`DISK_WARN_PERCENT`/`DISK_CRIT_PERCENT`, `RAM_*`, `SWAP_*`, `LOAD_*`
+(each `80`/`90` by default). Load percent is the 1-minute load average
+relative to the CPU count. Status: ✓ below warn, ⚠ at/above warn,
+✗ at/above crit.
+
+## Certificates and backup
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `CERT_DIR` | `/etc/letsencrypt/live` | Directory with `*/cert.pem` files |
+| `CERT_WARN_DAYS` | `14` | Warn when a certificate expires in fewer days |
+| `BACKUP_PATH` | empty | Backup file or directory (empty = no backup block) |
+| `BACKUP_MAX_AGE_DAYS` | `7` | Warn when the newest backup is older |
+
+Certificate expiry is read from the cert files by the collector;
+no network access is involved.
+
+## Layout
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `LAYOUT_MIN_WIDTH` | `100` | Below this terminal width: single column |

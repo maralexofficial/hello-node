@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
+# hello-node: generic interactive MOTD renderer.
+# Left column: header, system, health, last login.
+# Right column: pinboard (SSH security, thresholds, certs, backup).
+set -u
+
+HN_LIB_DIR="${HELLO_NODE_LIB:-$(cd "$(dirname "$0")" && pwd)/lib}"
+if [ ! -d "$HN_LIB_DIR" ]; then
+    HN_LIB_DIR="/usr/lib/hello-node/lib"
+fi
+
+# shellcheck source=lib/config.sh
+. "$HN_LIB_DIR/config.sh"
+# shellcheck source=lib/colors.sh
+. "$HN_LIB_DIR/colors.sh"
+# shellcheck source=lib/layout.sh
+. "$HN_LIB_DIR/layout.sh"
+# shellcheck source=lib/cache.sh
+. "$HN_LIB_DIR/cache.sh"
+# shellcheck source=lib/header.sh
+# shellcheck source=lib/banner.sh
+. "$HN_LIB_DIR/banner.sh"
+# shellcheck source=lib/header.sh
+. "$HN_LIB_DIR/header.sh"
+# shellcheck source=lib/system.sh
+. "$HN_LIB_DIR/system.sh"
+# shellcheck source=lib/health.sh
+. "$HN_LIB_DIR/health.sh"
+# shellcheck source=lib/pinboard.sh
+. "$HN_LIB_DIR/pinboard.sh"
+
+hn_main() {
+    hn_load_config
+    hn_init_colors
+    hn_load_cache
+    hn_collect_system
+
+    local left_file right_file
+    left_file="$(mktemp)"
+    right_file="$(mktemp)"
+    # shellcheck disable=SC2064
+    trap "rm -f '$left_file' '$right_file'" EXIT
+
+    {
+        hn_module_header
+        hn_module_system
+        hn_module_health
+        hn_module_last_login
+    } > "$left_file"
+
+    hn_module_pinboard > "$right_file"
+
+    printf '\n'
+    hn_render_columns "$left_file" "$right_file"
+    printf '\n'
+
+    # Interactive menu: real TTY only, configured user only, with timeout.
+    if hn_is_true "$SHOW_MENU" && [ -t 0 ] && [ -t 1 ]; then
+        if [ -z "$MENU_USER" ] || [ "${USER:-$(id -un)}" = "$MENU_USER" ]; then
+            hn_menu
+        fi
+    fi
+}
+
+# shellcheck source=lib/menu.sh
+. "$HN_LIB_DIR/menu.sh"
+
+hn_main "$@"

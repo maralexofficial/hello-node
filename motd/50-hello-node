@@ -1,0 +1,4 @@
+#!/bin/sh
+# hello-node MOTD entry point (installed to /etc/update-motd.d/).
+# The menu inside hello-node only activates on a real TTY.
+exec /usr/bin/hello-node

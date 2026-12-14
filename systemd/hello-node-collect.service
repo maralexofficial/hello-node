@@ -1,0 +1,9 @@
+[Unit]
+Description=hello-node status collector (updates, docker, certificates)
+After=network.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/hello-node-collect
+Nice=10
+IOSchedulingClass=idle

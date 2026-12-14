@@ -1,0 +1,38 @@
+# Example configuration with Maralex branding.
+# This is only an example — hello-node itself is fully generic.
+# Copy to /etc/hello-node/config and adjust per server.
+
+HEADER_TEXT="MARALEX"
+HEADER_FONT="slant"
+SERVER_NAME=auto
+# SERVER_NAME_OVERWRITE="node1"
+SERVER_ROLE="Production"
+ACCENT_COLOR=violet
+
+SHOW_SYSTEM=true
+SHOW_HEALTH=true
+SHOW_DOCKER=true
+SHOW_UPDATES=true
+SHOW_SERVICES=true
+SHOW_LAST_LOGIN=true
+SHOW_PINBOARD=true
+SHOW_MENU=true
+MENU_TIMEOUT=10
+# MENU_USER="your-user"
+
+DISK_WARN_PERCENT=80
+DISK_CRIT_PERCENT=90
+RAM_WARN_PERCENT=80
+RAM_CRIT_PERCENT=90
+SWAP_WARN_PERCENT=80
+SWAP_CRIT_PERCENT=90
+LOAD_WARN_PERCENT=80
+LOAD_CRIT_PERCENT=90
+
+CERT_DIR=/etc/letsencrypt/live
+CERT_WARN_DAYS=14
+
+# BACKUP_PATH="/var/backups"
+BACKUP_MAX_AGE_DAYS=7
+
+LAYOUT_MIN_WIDTH=100
