@@ -6,13 +6,16 @@ the code. Analysis only — no code behavior was changed and nothing was
 pushed. Documentation errors found were corrected locally (listed at
 the end).
 
-**Status update (0.3.2, 2026-12-14):** Phase 1 complete. H-02 fixed
+**Status update (0.4.0, 2026-12-14):** Phase 1 complete. H-02 fixed
 in 0.3.0 (identity from TTY owner, last login integrated into the
 pinboard, SSH `PrintLastLog` drop-in with consent). M-02 and M-08
 fixed in 0.3.1: the root collector caches bounded failed-login
 events, failed services, and backup age; the renderer only reads
-the cache and shows "unknown" for missing/stale cache. Remaining:
-H-01, H-03, M-01, M-03–M-07, M-09–M-11, L-01–L-08 (2 High,
+the cache and shows "unknown" for missing/stale cache. Phase 2
+complete: H-01 fixed in 0.4.0 (pinned release commit + SHA-256
+verification before extraction, safe tar extraction, override only
+with operator-supplied checksum; see the H-01 entry below).
+Remaining: H-03, M-01, M-03–M-07, M-09–M-11, L-01–L-08 (1 High,
 9 Medium, 8 Low).
 
 ## Summary
@@ -42,6 +45,20 @@ basic architecture.
 ## High
 
 ### H-01 — One-liner installs unpinned `main` as root without integrity check
+
+**Fixed in 0.4.0 (2026-12-14):** `bash install.sh` and
+`bash update.sh` pin `HELLO_NODE_REF` (release commit) and
+`HELLO_NODE_TARBALL_SHA256` (SHA-256 of that commit's GitHub
+archive tarball), verify the checksum before extraction
+(mismatch or missing `sha256sum` aborts, installs nothing),
+reject absolute/`..`/link tar entries, and extract with
+`tar --no-same-owner --no-same-permissions` into a fresh temp
+dir. `HELLO_NODE_REPO_URL` was removed;
+`HELLO_NODE_TARBALL_URL` requires
+`HELLO_NODE_TARBALL_SHA256_OVERRIDE` and prints an operator-
+override warning. Residual GitHub/TLS trust is documented in
+`docs/security.md`; the release/pin-bump procedure is in
+`docs/releasing.md`. The original finding follows.
 
 - Location: `install.sh` / `update.sh` bootstrap (lines ~41–58).
 - Evidence: the piped script downloads
@@ -219,6 +236,13 @@ figlet/apt) and a documented manual real-server checklist.
 - L-01: Guard warnings — `tests/run-tests.sh` 471 lines (split by
   area), 5 duplicated blocks = the install/update pipe bootstrap
   (extract or accept with allowlist reason + expiry).
+  Update 0.4.0: the verified bootstrap (H-01) is duplicated verbatim
+  in `bash install.sh` / `bash update.sh` on purpose — a piped script
+  is standalone and cannot source shared code before the download is
+  verified, so extraction is not possible. Accepted via `guard.json`
+  allowlist entries (reason + expiry 2027-06-14) with
+  `duplicate_fail_blocks` capped at the exact current count (71), so
+  any new duplication still fails the guard.
 - L-02: Dead/unused code — `HN_SWAP_USED/TOTAL` collected, never
   shown; duplicated `# shellcheck source=lib/header.sh` comment in
   `src/hello-node`; empty trailing argument in the header role line.

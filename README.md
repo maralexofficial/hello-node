@@ -55,8 +55,9 @@ example configs (including a Maralex-branded one) are only examples.
 
 ## Installation
 
-One-liner (downloads the repo tarball into a temp dir and installs
-from there):
+One-liner (downloads the pinned release tarball into a temp dir,
+verifies its SHA-256 against the checksum pinned in the script, and
+installs from there — see `docs/security.md`):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/maralexofficial/hello-node/main/install.sh | sudo bash
@@ -81,9 +82,9 @@ via an sshd drop-in (`/etc/ssh/sshd_config.d/60-hello-node.conf`,
 without `--yes` these happen only after an interactive prompt, and
 without a terminal they are skipped and noted.
 
-Update (configuration is preserved; the current config and installed
-files are backed up to `/etc/hello-node/backups/update-YYYYMMDD-HHMMSS/`
-first):
+Update to the pinned, verified release (configuration is preserved;
+the current config and installed files are backed up to
+`/etc/hello-node/backups/update-YYYYMMDD-HHMMSS/` first):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/maralexofficial/hello-node/main/update.sh | sudo bash

@@ -2,10 +2,15 @@
 
 ## Install
 
-One-liner — the piped script downloads the repo tarball from GitHub
-into a temp dir and runs `bash install.sh` from there (no local files
-assumed; the repo URL is the `HELLO_NODE_REPO_URL` variable at the top
-of the script and can be overridden):
+One-liner — the piped script downloads the **pinned release** tarball
+from GitHub into a temp dir, verifies its SHA-256 against the checksum
+pinned in the script (`HELLO_NODE_REF` / `HELLO_NODE_TARBALL_SHA256`
+at the top of `bash install.sh`), extracts it safely and runs
+`bash install.sh` from there. It installs exactly that verified
+release tree, never whatever `main` currently is; a checksum mismatch
+aborts and installs nothing. See `docs/security.md` for the trust
+model and the operator-override rules
+(`HELLO_NODE_TARBALL_URL` + `HELLO_NODE_TARBALL_SHA256_OVERRIDE`):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/maralexofficial/hello-node/main/install.sh | sudo bash
@@ -71,6 +76,9 @@ curl -fsSL https://raw.githubusercontent.com/maralexofficial/hello-node/main/upd
 # or, from a clone:
 sudo bash update.sh
 ```
+
+The update one-liner uses the same pinned, SHA-256-verified bootstrap
+as the installer and updates to exactly the pinned release.
 
 Updates preserve the existing configuration. The ownership marker must
 exist; otherwise run the installer first. Before anything is

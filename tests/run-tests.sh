@@ -273,27 +273,14 @@ PATH="$TMP/fakebin" bash install.sh --yes >/dev/null 2>&1
 check "--yes installs figlet via apt" grep -q 'install -y figlet' "$TMP/apt-calls"
 unset DESTDIR
 
-# --- One-liner bootstrap: piped script downloads tarball and installs ---------
-mkdir -p "$TMP/pkg/hello-node-main"
-cp -a . "$TMP/pkg/hello-node-main/" 2>/dev/null || true
-tar -czf "$TMP/repo.tar.gz" -C "$TMP/pkg" hello-node-main
-export DESTDIR="$TMP/root4"
-HELLO_NODE_TARBALL_URL="file://$TMP/repo.tar.gz" \
-    bash -s -- --yes < install.sh >/dev/null 2>&1
-check "one-liner install: motd entry" \
-    test -x "$DESTDIR/etc/update-motd.d/50-hello-node"
-check "one-liner install: config created" \
-    test -f "$DESTDIR/etc/hello-node/config"
-printf 'SERVER_ROLE="OneLiner"\n' >> "$DESTDIR/etc/hello-node/config"
-HELLO_NODE_TARBALL_URL="file://$TMP/repo.tar.gz" \
-    bash -s -- --yes < update.sh >/dev/null 2>&1
-check "one-liner update preserves config" \
-    grep -q OneLiner "$DESTDIR/etc/hello-node/config"
-backup_dir="$(find "$DESTDIR/etc/hello-node/backups" -mindepth 1 -maxdepth 1 \
-    -type d -name 'update-*' 2>/dev/null | head -n 1)"
-check "one-liner update creates backup" test -n "$backup_dir"
-unset DESTDIR
-
+# --- One-liner bootstrap (pinned + verified, audit H-01) --------------------
+# Full bootstrap suite lives in tests/bootstrap-tests.sh.
+if bash tests/bootstrap-tests.sh > "$TMP/bootstrap.out" 2>&1; then
+    ok "one-liner bootstrap suite"
+else
+    bad "one-liner bootstrap suite"
+fi
+cat "$TMP/bootstrap.out"
 
 # --- System MOTD cleanup: detection, consent, backup, restore -----------------
 seed_leftovers() { # seed_leftovers <destdir>

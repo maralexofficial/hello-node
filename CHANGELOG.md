@@ -6,6 +6,26 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
+### Security
+
+- One-liner bootstrap is pinned and verified (audit H-01): the piped
+  `bash install.sh` / `bash update.sh` no longer downloads unpinned
+  `main`. Both scripts pin a release commit (`HELLO_NODE_REF`) and the
+  SHA-256 of its GitHub archive tarball (`HELLO_NODE_TARBALL_SHA256`)
+  and verify the checksum with `sha256sum` before extracting or
+  running anything; a mismatch or a missing `sha256sum` aborts and
+  installs nothing. Extraction rejects absolute paths, `..`
+  components and link/device entries and uses
+  `tar --no-same-owner --no-same-permissions` into a fresh temp dir.
+  `HELLO_NODE_REPO_URL` is removed; `HELLO_NODE_TARBALL_URL` is only
+  accepted together with `HELLO_NODE_TARBALL_SHA256_OVERRIDE`
+  (operator-supplied checksum, with a printed warning) — there is no
+  way to skip verification. Piped detection now keys off `$0` not
+  being a script file, so running the one-liner from a directory that
+  happens to contain `scripts/install-common.sh` still bootstraps.
+
 ## [0.3.2] - 2026-12-14
 
 ### Fixed
