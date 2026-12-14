@@ -15,7 +15,7 @@ Every key is optional — sensible defaults apply, config only overrides.
 | `SERVER_NAME` | `auto` | `auto` = hostname is the server name; `overwrite` = manual name |
 | `SERVER_NAME_OVERWRITE` | empty | Manual server name, wins in `overwrite` mode |
 | `SERVER_ROLE` | empty | Role shown next to the name, e.g. `Production` |
-| `ACCENT_COLOR` | `cyan` | `black red green yellow blue violet cyan white` |
+| `ACCENT_COLOR` | `cyan` | `black red green yellow blue violet cyan white` (`magenta`/`purple` = violet; unknown = cyan) |
 
 `NO_COLOR` is respected and color support is auto-detected.
 
@@ -26,7 +26,10 @@ by the collector timer — and cached in `/var/cache/hello-node/banner`
 regenerates it). The MOTD itself only reads the cache and never runs
 figlet at login. If figlet is not installed or the font is unknown, the
 header silently falls back to the plain `HEADER_TEXT`. Invalid font
-names (anything outside `A-Za-z0-9_-`) are ignored the same way.
+names (anything outside `A-Za-z0-9_-`, a leading `-`/`_`, or longer
+than 64 characters) are ignored the same way.
+
+Boolean keys accept `true`, `yes`, `1` or `on`; anything else is false.
 
 ## Modules
 
@@ -37,11 +40,11 @@ names (anything outside `A-Za-z0-9_-`) are ignored the same way.
 | `SHOW_DOCKER` | `true` | Docker line inside health (silent without Docker) |
 | `SHOW_UPDATES` | `true` | Update line inside health |
 | `SHOW_SERVICES` | `true` | Failed-services line inside health |
-| `SHOW_LAST_LOGIN` | `true` | Last login of the current user |
+| `SHOW_LAST_LOGIN` | `true` | Previous login (date/time + source) in the pinboard SSH block |
 | `SHOW_PINBOARD` | `true` | Right-hand pinboard column |
 | `SHOW_MENU` | `true` | Interactive menu on a real TTY |
 | `MENU_TIMEOUT` | `10` | Seconds to answer the menu prompt |
-| `MENU_USER` | empty | Menu only for this user (empty = any TTY user) |
+| `MENU_USER` | empty | Menu only for this user, matched against the TTY owner (empty = any TTY user) |
 
 ## Thresholds (percent)
 
@@ -67,3 +70,16 @@ no network access is involved.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `LAYOUT_MIN_WIDTH` | `100` | Below this terminal width: single column |
+
+## Identity and last login
+
+The login user is derived from the owner of the controlling terminal
+device (falling back to `who am i` / `logname` from utmp, then the real
+uid) — never from the `USER` environment variable, which is unset or
+`root` under pam_motd and spoofable. The previous login (the current
+session is skipped) is read from wtmp via `last`; with no earlier entry
+the pinboard shows "first login". Failed SSH logins since then are
+counted from the systemd journal for that user; when the journal is
+not readable the pinboard honestly shows "unknown" instead of a false
+"No failed logins". If the pinboard is disabled, the last login moves
+to the left column.

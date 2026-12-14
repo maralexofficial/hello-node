@@ -21,13 +21,11 @@ the current config and installed files are backed up to
 is printed.
 
 Options:
-  --yes, -y   Non-interactive consent: install figlet via apt when
-              HEADER_FONT is configured but figlet is missing, and
-              back up + disable existing Debian MOTD entries
-              (10-uname, /etc/motd, /etc/motd.static) so only
-              hello-node shows.
-              Without --yes, both happen only after an interactive
-              prompt; without a terminal they are skipped and noted.
+  --yes, -y   Consent without prompts: figlet apt install when a
+              font is configured, MOTD-leftover cleanup, and the
+              SSH PrintLastLog drop-in (see docs/installation.md).
+              Without --yes these need an interactive prompt and
+              are skipped + noted when there is no terminal.
   --help, -h  Show this help.
 
 One-liner (downloads the repo and updates from there):
@@ -79,6 +77,7 @@ hn_install_files
 hn_install_config_if_missing
 hn_maybe_install_figlet
 hn_maybe_cleanup_system_motd
+hn_maybe_disable_ssh_lastlog
 hn_generate_banner
 hn_enable_timer
 printf 'Update done.\n'

@@ -7,7 +7,7 @@ Releases are tag-driven and version-checked:
    ```bash
    bash tests/run-tests.sh
    python3 scripts/guard.py .
-   shellcheck install.sh update.sh uninstall.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh
+   shellcheck -x install.sh update.sh uninstall.sh scripts/install-common.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh
    ```
 3. Commit on `main`, then tag `vX.Y.Z` (never move a published tag).
 4. Publishing a release needs explicit maintainer approval.

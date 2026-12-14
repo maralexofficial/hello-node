@@ -1,7 +1,12 @@
 # Architecture
 
-hello-node is plain Bash, split into small modules with one responsibility
-per file. There is no build step and no dependency beyond coreutils.
+hello-node is plain Bash (4+), split into small modules with one
+responsibility per file. There is no build step. Beyond Bash and
+coreutils it uses common Debian/Ubuntu tools when present (`free`,
+`df`, `last`, `who`, `systemctl`, `journalctl`, `tput`) and optional
+ones only for their feature (figlet, Docker, OpenSSL, apt). GNU
+coreutils/util-linux specifics are assumed (e.g. `date -d`,
+`find -printf`, `last -F`); other distros may work but are untested.
 
 ## Components
 
@@ -16,7 +21,8 @@ per file. There is no build step and no dependency beyond coreutils.
 | `src/lib/header.sh` | Banner (file / cached figlet / text), server name/role |
 | `src/lib/banner.sh` | figlet banner cache + fingerprint (collector/installer only) |
 | `src/lib/system.sh` | Uptime, load, RAM, disk, IPs; resource percentages |
-| `src/lib/health.sh` | Health checks, updates, Docker, services, last login |
+| `src/lib/health.sh` | Health checks, updates, Docker, services |
+| `src/lib/identity.sh` | Login user from TTY owner, previous login from wtmp |
 | `src/lib/pinboard.sh` | Pinboard: SSH security, thresholds, certificates, backup |
 | `src/lib/menu.sh` | Interactive TTY menu |
 | `motd/50-hello-node` | `/etc/update-motd.d/` entry point |
@@ -27,8 +33,9 @@ per file. There is no build step and no dependency beyond coreutils.
 1. The systemd timer runs `hello-node-collect`, which writes
    `/var/cache/hello-node/status` atomically (temp file + rename).
 2. At login, `/etc/update-motd.d/50-hello-node` runs the renderer.
-3. The renderer reads config + cache, collects cheap live values
-   (uptime, load, memory, disk, sessions), and prints left column and
+3. The renderer reads config + cache, collects live values
+   (uptime, load, memory, disk, sessions, failed services, last login,
+   failed-login count from the journal, backup age) and prints left column and
    pinboard side by side — or stacked when the terminal is narrower than
    `LAYOUT_MIN_WIDTH`.
 4. On a real TTY (and only for `MENU_USER` when set), the menu is offered

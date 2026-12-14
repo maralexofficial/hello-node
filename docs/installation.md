@@ -29,7 +29,10 @@ The installer:
 - creates `/etc/hello-node/config` from the generic example (only if missing),
 - writes the ownership marker `/etc/hello-node/.hello-node-owned`,
 - installs and enables `hello-node-collect.timer` and fills the cache once,
-- if `HEADER_FONT` is set in the config but figlet is missing, asks
+- if `HEADER_FONT` is set in an already existing config but figlet is
+  missing, asks (a fresh install creates the generic config without a
+  font, so set `HEADER_FONT` first and re-run, or install figlet
+  yourself),
   (interactive terminal only) whether to install figlet via apt.
   `bash install.sh --yes` is explicit consent and installs figlet
   non-interactively; without `--yes` and without a terminal, nothing
@@ -46,7 +49,18 @@ The installer:
   `92-unattended-upgrades` are
   never touched. `bash install.sh --yes` consents non-interactively;
   without `--yes` and without a terminal, nothing is touched and the
-  leftovers are noted instead.
+  leftovers are noted instead,
+- offers to disable SSH's own trailing last-login line, since the
+  pinboard shows the last login itself: with consent it writes
+  `/etc/ssh/sshd_config.d/60-hello-node.conf` containing
+  `PrintLastLog no`, records it in
+  `/etc/hello-node/backups/sshd-dropin.manifest`, validates the result
+  with `sshd -t` (removing the drop-in again if validation fails, so
+  SSH access is never broken) and reloads the `ssh`/`sshd` unit when
+  one is active. A pre-existing drop-in with other content is never
+  overwritten. `--yes` consents non-interactively; without a terminal
+  and without `--yes` nothing is written and it is noted instead.
+  Only offered where `sshd_config.d` exists.
 
 Then edit `/etc/hello-node/config` and log in again.
 
@@ -65,14 +79,15 @@ modules, MOTD entry, systemd units) are backed up to
 `/etc/hello-node/backups/update-YYYYMMDD-HHMMSS/` and the backup path
 is printed, so a bad update can be rolled back by copying files back.
 `bash update.sh --yes` behaves like the installer's `--yes` (consent
-to a figlet apt install when a font is configured, and to backing up
-and disabling Debian MOTD leftovers if they reappeared).
+to a figlet apt install when a font is configured, to backing up
+and disabling Debian MOTD leftovers if they reappeared, and to the
+SSH `PrintLastLog` drop-in).
 
 ## Uninstall
 
 ```bash
 sudo bash uninstall.sh           # keeps /etc/hello-node/config
-sudo bash uninstall.sh --yes     # also restore backed-up MOTD entries
+sudo bash uninstall.sh --yes     # also restore MOTD entries, remove SSH drop-in
 sudo bash uninstall.sh --purge   # removes the configuration too
 ```
 
@@ -82,9 +97,12 @@ asks whether to restore them (`10-uname` back with its original
 permissions, `/etc/motd` and `/etc/motd.static` content back);
 `bash uninstall.sh --yes`
 restores non-interactively, and without a terminal and without
-`--yes` the backup is kept and noted. Without `--purge`, the
-configuration and backups in `/etc/hello-node/` are kept; `--purge`
-removes them as well, including the MOTD backups.
+`--yes` the backup is kept and noted. If the installer created the
+SSH `PrintLastLog` drop-in, uninstall likewise offers to remove it
+(re-enabling SSH's own last-login line) and reloads sshd. Without
+`--purge`, the configuration and backups in `/etc/hello-node/` are
+kept; `--purge` removes them as well, including the MOTD backups,
+and removes the SSH drop-in.
 
 All three scripts (`bash install.sh`, `bash update.sh`,
 `bash uninstall.sh`) document their flags via `--help` and reject
@@ -93,7 +111,8 @@ unknown arguments.
 ## Packaging / testing
 
 All installer scripts honor `DESTDIR`, so they can be tested or packaged
-without touching the real system:
+without touching the real system (the root check is skipped in DESTDIR
+mode; never point `DESTDIR` at a real system root):
 
 ```bash
 DESTDIR=/tmp/hello-node-root bash install.sh

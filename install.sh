@@ -22,7 +22,9 @@ Options:
               HEADER_FONT is configured but figlet is missing, and
               back up + disable existing Debian MOTD entries
               (10-uname, /etc/motd, /etc/motd.static) so only
-              hello-node shows.
+              hello-node shows, and disable SSH's own last-login
+              line via an sshd drop-in (PrintLastLog no), since
+              hello-node shows the last login in the pinboard.
               Without --yes, both happen only after an interactive
               prompt; without a terminal they are skipped and noted.
   --help, -h  Show this help.
@@ -70,6 +72,7 @@ hn_install_files
 hn_install_config_if_missing
 hn_maybe_install_figlet
 hn_maybe_cleanup_system_motd
+hn_maybe_disable_ssh_lastlog
 hn_generate_banner
 hn_enable_timer
 printf 'Done. Log in again to see your new MOTD.\n'

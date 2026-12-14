@@ -9,30 +9,59 @@ hn_pinboard_title() {
 
 # --- SSH security at a glance ---------------------------------------------
 
+# Prints the failed-login count for the login user since the previous
+# login, or "unknown" when it cannot be determined honestly (no
+# journal access, no previous login, no journalctl). Never a false 0.
 hn_failed_logins_since_last() {
     if [ "$HN_DEMO" = "1" ]; then
         printf '4'
         return 0
     fi
-    local user last_time count=""
-    user="${USER:-$(id -un)}"
-    last_time="$(last -1 -F "$user" 2>/dev/null | head -n 1 | \
-        awk '{print $5, $6, $7, $8}')"
-    if command -v journalctl >/dev/null 2>&1 && [ -n "$last_time" ]; then
-        count="$(journalctl -u ssh -u sshd --since "$last_time" \
-            --no-pager -q 2>/dev/null | grep -c 'Failed password' || true)"
+    local user="$1" epoch="$2"
+    if [ -z "$user" ] || [ -z "$epoch" ] || [ "$epoch" = "0" ]; then
+        printf 'unknown'
+        return 0
     fi
-    if [ -z "$count" ] && [ -r /var/log/auth.log ]; then
-        count="$(grep -c 'Failed password' /var/log/auth.log 2>/dev/null || true)"
+    if ! command -v journalctl >/dev/null 2>&1; then
+        printf 'unknown'
+        return 0
     fi
-    printf '%s' "$(hn_num "$count" 0)"
+    local since out rc
+    since="$(date -d "@$epoch" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)"
+    [ -n "$since" ] || { printf 'unknown'; return 0; }
+    out="$(journalctl -u ssh -u sshd --since "$since" --no-pager -q 2>/dev/null)"
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+        printf 'unknown'
+        return 0
+    fi
+    printf '%s' "$(printf '%s\n' "$out" | grep -Ec \
+        "Failed (password|publickey) for (invalid user )?$user( |$)|Invalid user $user( |$)" || true)"
 }
 
 hn_pinboard_ssh() {
     printf '\n%sSSH security%s\n' "$C_BOLD" "$C_RESET"
-    local failed
-    failed="$(hn_failed_logins_since_last)"
-    if [ "$failed" -gt 0 ]; then
+    local user info formatted host epoch failed
+    user="$(hn_login_user)"
+    info="$(hn_last_login_info "$user")"
+    formatted="$(printf '%s' "$info" | cut -d'|' -f1)"
+    host="$(printf '%s' "$info" | cut -d'|' -f2)"
+    epoch="$(printf '%s' "$info" | cut -d'|' -f3)"
+
+    if hn_is_true "$SHOW_LAST_LOGIN" && [ -n "$user" ]; then
+        if [ -n "$formatted" ]; then
+            printf '  Last login: %s' "$formatted"
+            [ -n "$host" ] && printf ' from %s' "$host"
+            printf '\n'
+        else
+            printf '  Last login: first login\n'
+        fi
+    fi
+
+    failed="$(hn_failed_logins_since_last "$user" "$epoch")"
+    if [ "$failed" = "unknown" ]; then
+        printf '  ? Failed logins unknown (no journal access)\n'
+    elif [ "$failed" -gt 0 ] 2>/dev/null; then
         printf '  %s %s failed login(s)\n' "$(hn_symbol warn)" "$failed"
         printf '    since your last login\n'
     else

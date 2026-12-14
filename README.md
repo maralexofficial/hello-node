@@ -3,8 +3,9 @@
 A generic, reusable interactive MOTD for Linux servers (Debian/Ubuntu focus).
 
 Two columns at login: the main stuff on the left (header, system values,
-health checks, last login) and a small **pinboard** on the right (SSH
-security, resource thresholds, certificate expiry, backup status). Narrow
+health checks) and a small **pinboard** on the right (SSH security
+including last login, resource thresholds, certificate expiry, backup
+status). Narrow
 terminals fall back to a single column with the pinboard below.
 
 Everything is configurable per server — branding, server name and role,
@@ -29,8 +30,9 @@ example configs (including a Maralex-branded one) are only examples.
 - **Left column:** optional banner (plain text, figlet ASCII art via
   `HEADER_FONT`, or your own banner file), server name/role, uptime, load, RAM,
   disk, IP addresses, health checks (✓ when good, ⚠/✗ only when something
-  is actually pending), Docker status, updates, failed services, last login.
-- **Pinboard (right):** failed SSH logins since your last login, active
+  is actually pending), Docker status, updates, failed services.
+- **Pinboard (right):** last login (date/time and source), failed SSH
+  logins since then, active
   sessions and who is logged in, disk/RAM/swap/load threshold status
   (✓ < 80 %, ⚠ ≥ 80 %, ✗ ≥ 90 %, configurable), certificate expiry
   warnings (< 14 days, read from cert files only, no network), backup age.
@@ -73,9 +75,11 @@ Then adjust `/etc/hello-node/config` to your server and log in again.
 installing figlet via apt when `HEADER_FONT` is configured but figlet
 is missing, and to backing up and disabling existing Debian MOTD
 entries (`10-uname`, `/etc/motd`, `/etc/motd.static`) so only
-hello-node shows; without
-`--yes` both happen only after an interactive prompt, and without a
-terminal they are skipped and noted.
+hello-node shows, and to disabling SSH's own trailing last-login line
+via an sshd drop-in (`/etc/ssh/sshd_config.d/60-hello-node.conf`,
+`PrintLastLog no`) since the pinboard shows the last login itself;
+without `--yes` these happen only after an interactive prompt, and
+without a terminal they are skipped and noted.
 
 Update (configuration is preserved; the current config and installed
 files are backed up to `/etc/hello-node/backups/update-YYYYMMDD-HHMMSS/`
@@ -95,12 +99,15 @@ All installer scripts document their flags via `--help`.
 | --- | --- |
 | `/etc/hello-node/config` | Per-server configuration |
 | `/usr/lib/hello-node/` | Program and modules |
-| `/usr/bin/hello-node` | MOTD renderer |
-| `/usr/bin/hello-node-collect` | Status cache collector |
+| `/usr/bin/hello-node` | MOTD renderer (symlink into `/usr/lib/hello-node/`) |
+| `/usr/bin/hello-node-collect` | Status cache collector (symlink) |
 | `/etc/update-motd.d/50-hello-node` | MOTD entry point |
 | `/var/cache/hello-node/status` | Status cache (written by timer) |
+| `/var/cache/hello-node/banner` (+ `.fingerprint`) | Cached figlet banner |
+| `/etc/hello-node/.hello-node-owned` | Ownership marker (uninstall/update guard) |
 | `/etc/systemd/system/hello-node-collect.*` | Collector service + timer |
 | `/etc/hello-node/backups/` | Timestamped backups (before each update, MOTD cleanup) |
+| `/etc/ssh/sshd_config.d/60-hello-node.conf` | Optional drop-in disabling SSH's own last-login line (only with consent) |
 
 ## Configuration
 
@@ -127,20 +134,21 @@ executed; the collector timer fills the cache so login stays fast.
 
 ```bash
 sudo bash uninstall.sh           # keeps the configuration
-sudo bash uninstall.sh --yes     # also restore backed-up MOTD entries
+sudo bash uninstall.sh --yes     # also restore MOTD entries, remove SSH drop-in
 sudo bash uninstall.sh --purge   # also removes the configuration
 ```
 
 Uninstall requires the ownership marker and typing `REMOVE`. If the
 installer backed up Debian MOTD entries, uninstall offers to restore
-them; `--purge` deletes those backups too.
+them, and offers to remove the SSH `PrintLastLog` drop-in if it
+created one; `--purge` deletes those backups and removes the drop-in.
 
 ## Development
 
 ```bash
 bash tests/run-tests.sh
 python3 scripts/guard.py .
-shellcheck install.sh update.sh uninstall.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh
+shellcheck -x install.sh update.sh uninstall.sh scripts/install-common.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh
 ```
 
 Demo rendering with fake data:

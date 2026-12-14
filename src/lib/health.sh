@@ -64,14 +64,23 @@ hn_failed_services_line() {
     fi
 }
 
+# Fallback when the pinboard is disabled: last login in the left
+# column. With the pinboard on, it lives under "SSH security" there.
 hn_module_last_login() {
     hn_is_true "$SHOW_LAST_LOGIN" || return 0
-    local line
-    if [ "$HN_DEMO" = "1" ]; then
-        line="alex     pts/0    203.0.113.5    Sun Dec 14 09:12"
+    hn_is_true "$SHOW_PINBOARD" && return 0
+    local user info formatted host
+    user="$(hn_login_user)"
+    [ -n "$user" ] || return 0
+    info="$(hn_last_login_info "$user")"
+    formatted="$(printf '%s' "$info" | cut -d'|' -f1)"
+    host="$(printf '%s' "$info" | cut -d'|' -f2)"
+    printf '\n%sLast login%s\n' "$C_BOLD" "$C_RESET"
+    if [ -n "$formatted" ]; then
+        printf '  %s' "$formatted"
+        [ -n "$host" ] && printf ' from %s' "$host"
+        printf '\n'
     else
-        line="$(last -1 -w "${USER:-$(id -un)}" 2>/dev/null | head -n 1)"
+        printf '  first login\n'
     fi
-    [ -n "$line" ] || return 0
-    printf '\n%sLast login%s\n  %s\n' "$C_BOLD" "$C_RESET" "$line"
 }

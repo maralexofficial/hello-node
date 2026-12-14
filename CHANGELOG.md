@@ -6,6 +6,36 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+### Added
+
+- Last login integrated into the pinboard SSH block ("Last login:
+  YYYY-MM-DD HH:MM from <source>", "first login" when there is no
+  earlier entry), read from wtmp for the derived login user; the
+  current session is skipped. With the pinboard disabled it appears
+  in the left column instead. `SHOW_LAST_LOGIN` still toggles it.
+- Installer offers to disable SSH's own trailing last-login line via
+  `/etc/ssh/sshd_config.d/60-hello-node.conf` (`PrintLastLog no`),
+  same consent pattern as the MOTD cleanup (`--yes` or interactive
+  prompt; noted and skipped without a terminal). The drop-in is
+  recorded in a manifest, validated with `sshd -t` (removed again on
+  failure), sshd is reloaded when a unit is active, foreign drop-in
+  content is never overwritten, and uninstall offers to remove it
+  (`--purge` removes it).
+
+### Fixed
+
+- Login identity no longer comes from `$USER` (unset/root under
+  pam_motd, spoofable): the user is derived from the controlling
+  terminal's owner with utmp/`logname` fallback. This fixes the
+  missing last-login block, failed-login counting for the wrong
+  user, and the `MENU_USER` check (audit H-02).
+- Failed-login counting filters password/publickey/invalid-user
+  failures for the derived user since the previous login and shows
+  "unknown" instead of a false "No failed logins" when the journal
+  is not readable (audit M-02, renderer part).
+
 ## [0.2.1] - 2026-12-14
 
 ### Fixed
@@ -44,7 +74,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   by the collector, cached with a config fingerprint; the MOTD only
   reads the cache. Missing figlet or an invalid/unknown font falls back
   silently to the plain text header. The installer offers to install
-  figlet via apt when a font is configured (interactive only).
+  figlet via apt when a font is configured (interactive prompt, or
+  `--yes` as non-interactive consent).
 
 ## [0.1.0] - 2026-12-14
 
