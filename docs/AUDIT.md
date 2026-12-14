@@ -6,7 +6,14 @@ the code. Analysis only — no code behavior was changed and nothing was
 pushed. Documentation errors found were corrected locally (listed at
 the end).
 
-**Status update (0.4.0, 2026-12-14):** Phase 1 complete. H-02 fixed
+**Status update (0.4.1, 2026-12-14):** Phase 3 complete: H-03,
+M-05, M-06 and M-07 fixed in 0.4.1 (safe root-write paths with
+owner/mode enforcement and atomic writes, explicit installed-file
+modes, backup pruning to the newest 5 per type, collector systemd
+sandboxing, foreign-file backup on install, marker content/owner
+verification, restore keeps changed MOTD content). Remaining:
+M-01, M-03, M-04, M-09–M-11, L-01–L-08 (0 High, 6 Medium, 8 Low).
+Phase 1 complete. H-02 fixed
 in 0.3.0 (identity from TTY owner, last login integrated into the
 pinboard, SSH `PrintLastLog` drop-in with consent). M-02 and M-08
 fixed in 0.3.1: the root collector caches bounded failed-login
@@ -15,8 +22,8 @@ the cache and shows "unknown" for missing/stale cache. Phase 2
 complete: H-01 fixed in 0.4.0 (pinned release commit + SHA-256
 verification before extraction, safe tar extraction, override only
 with operator-supplied checksum; see the H-01 entry below).
-Remaining: H-03, M-01, M-03–M-07, M-09–M-11, L-01–L-08 (1 High,
-9 Medium, 8 Low).
+Phase 2 remaining at that point: H-03, M-01, M-03–M-07,
+M-09–M-11, L-01–L-08 (1 High, 9 Medium, 8 Low).
 
 ## Summary
 
@@ -102,6 +109,10 @@ override warning. Residual GitHub/TLS trust is documented in
 
 ### H-03 — Root-written cache/banner/backup paths: no ownership/mode enforcement, symlink-following write
 
+**Fixed in 0.4.1:** `src/lib/paths.sh` provides safe-dir creation
+(owner/mode enforcement, symlink/foreign-owner refusal) and atomic
+writes; installer, collector and banner cache use it throughout.
+
 - Location: `src/lib/banner.sh` `hn_banner_refresh`
   (`hn_banner_fingerprint > "$HN_BANNER_FINGERPRINT"` follows
   symlinks), `src/hello-node-collect` `hn_write_cache`,
@@ -164,6 +175,9 @@ are not validated. Fix: strict `^[0-9]+$` plus range checks in
 
 ### M-05 — Installed file modes and backup hygiene
 
+**Fixed in 0.4.1:** explicit modes everywhere, backups `700` and
+pruned to the newest 5 per type.
+
 Only the two binaries and the MOTD entry get an explicit `chmod 755`.
 Library files, systemd units, the config and all backups inherit
 source mode + umask; config and backups are world-readable by
@@ -172,6 +186,10 @@ explicit modes in `hn_install_files` (config `644` or `600`,
 backups dir `700`), document or implement backup pruning.
 
 ### M-06 — Collector unit has no systemd sandboxing
+
+**Fixed in 0.4.1:** sandboxing directives added (see
+`docs/security.md` for the deliberate exceptions); not yet verified
+against a real Docker/journal host.
 
 `hello-node-collect.service` runs as root with only `Nice` and idle
 I/O scheduling. It executes `apt`, `docker`, `openssl`, `figlet` and
@@ -182,6 +200,9 @@ Docker/apt access needs; consider a dedicated user + docker group
 instead of root.
 
 ### M-07 — Installer overwrites pre-existing files; marker content unverified; restore overwrites changed MOTD content
+
+**Fixed in 0.4.1:** foreign files are backed up before install,
+marker content/owner is verified, restore keeps changed content.
 
 `hn_install_files` unconditionally replaces `/usr/bin/hello-node*`
 symlinks, the MOTD entry and the units (install has no backup, only

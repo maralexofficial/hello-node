@@ -52,15 +52,38 @@
   Menu actions are display-only; the menu runs no destructive action
   at all.
 - **Installer safety.** Install/update/uninstall only touch the canonical
-  paths. Uninstall requires the ownership marker
-  (`/etc/hello-node/.hello-node-owned`) plus typed `REMOVE` confirmation,
-  and keeps the configuration unless `--purge` is given.
+  paths. Update/uninstall verify the ownership marker
+  (`/etc/hello-node/.hello-node-owned`) by content and owner, not mere
+  existence; uninstall additionally requires typed `REMOVE`
+  confirmation and keeps the configuration unless `--purge` is given.
+  Without a valid marker, pre-existing target files are backed up to
+  `/etc/hello-node/backups/foreign-YYYYMMDD-HHMMSS/` before install
+  overwrites anything. MOTD restore keeps content that changed since
+  the backup (and keeps the backup) instead of overwriting it.
+- **Root-write paths.** Managed directories are created with explicit
+  owner/mode (`/etc/hello-node`, cache `755`; backups `700`).
+  Symlinked or foreign-owned cache/banner/fingerprint/config/marker/
+  backup paths are refused, and cache, banner, fingerprint, marker
+  and SSH drop-in writes are atomic (temp file in the same directory
+  + rename), so a pre-planted symlink is never written through.
+  Installed files have explicit modes (libraries, units and config
+  `644`; binaries and MOTD entry `755`). Backups are pruned to the
+  newest 5 per type (update, MOTD cleanup, foreign files).
 - **Collector privileges.** The collector runs as root via systemd because
-  it reads Docker and certificate state. It writes only the status
-  cache and the cached figlet banner under `/var/cache/hello-node/`
-  (atomic temp-file rename) and runs with `Nice=10` / idle I/O
-  scheduling. The unit currently has no additional systemd sandboxing
-  options (see docs/AUDIT.md).
+  it reads the journal, Docker socket, certificate files and a
+  configured backup path. It writes only the status cache and the
+  cached figlet banner under `/var/cache/hello-node/` (atomic
+  temp-file rename) and runs with `Nice=10` / idle I/O scheduling.
+  The unit is sandboxed: `ProtectSystem=strict` (filesystem
+  read-only except the cache, the Docker/D-Bus sockets and apt
+  state), `NoNewPrivileges`, `PrivateTmp`, `PrivateDevices`,
+  `ProtectHome=read-only`, kernel/clock/hostname protections and a
+  reduced `CapabilityBoundingSet` (DAC read/chown/fowner only).
+  Deliberately not set: `PrivateUsers` (would hide root-owned
+  certificates), `ProtectHome=true` (`BACKUP_PATH` may live under
+  `/home` or `/root`; read-only keeps it readable), and
+  `IPAddressDeny` (can fail where BPF firewalling is unavailable;
+  the collector makes no network calls).
 - **Failed-login counting** happens in the root collector, which
   reads the systemd journal (ssh/sshd units, last 30 days) and caches
   bounded `epoch:user` events (max 1000) in the status cache; it

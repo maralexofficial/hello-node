@@ -153,6 +153,7 @@ fi
 . "$hn_script_dir/scripts/install-common.sh"
 
 hn_require_root
+hn_backup_foreign_install_files
 printf 'Installing hello-node %s...\n' "$(cat "$HN_SRC_DIR/VERSION")"
 hn_install_files
 hn_install_config_if_missing

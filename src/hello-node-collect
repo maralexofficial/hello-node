@@ -10,6 +10,8 @@ HN_LIB_DIR="${HELLO_NODE_LIB:-$(cd "$(dirname "$0")" && pwd)/lib}"
 
 # shellcheck source=lib/config.sh
 . "$HN_LIB_DIR/config.sh"
+# shellcheck source=lib/paths.sh
+. "$HN_LIB_DIR/paths.sh"
 # shellcheck source=lib/banner.sh
 . "$HN_LIB_DIR/banner.sh"
 
@@ -130,10 +132,10 @@ hn_collect_backup() {
 }
 
 hn_write_cache() {
-    local dir tmp
+    local dir
     dir="$(dirname "$HN_CACHE_FILE")"
-    mkdir -p "$dir" 2>/dev/null || return 1
-    tmp="$(mktemp "$dir/.status.XXXXXX")" || return 1
+    hn_ensure_safe_dir "$dir" 755 || return 1
+    [ -L "$HN_CACHE_FILE" ] && return 1
     {
         printf 'CACHE_COLLECTED_AT=%s\n' "$(date -Is)"
         printf 'CACHE_UPDATES_TOTAL=%s\n' "$CACHE_UPDATES_TOTAL"
@@ -150,9 +152,7 @@ hn_write_cache() {
         printf 'CACHE_FAILED_SERVICES_STATUS=%s\n' "$CACHE_FAILED_SERVICES_STATUS"
         printf 'CACHE_FAILED_SERVICES=%s\n' "$CACHE_FAILED_SERVICES"
         printf 'CACHE_BACKUP_NEWEST_EPOCH=%s\n' "$CACHE_BACKUP_NEWEST_EPOCH"
-    } > "$tmp"
-    chmod 644 "$tmp"
-    mv "$tmp" "$HN_CACHE_FILE"
+    } | hn_atomic_write "$HN_CACHE_FILE" 644
 }
 
 hn_load_config

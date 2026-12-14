@@ -23,7 +23,10 @@ hn_banner_fingerprint() {
 }
 
 # True when a cached banner exists and matches the current config.
+# Symlinked cache files are never trusted (audit H-03).
 hn_banner_cache_fresh() {
+    [ -L "$HN_BANNER_CACHE" ] && return 1
+    [ -L "$HN_BANNER_FINGERPRINT" ] && return 1
     [ -s "$HN_BANNER_CACHE" ] && [ -r "$HN_BANNER_FINGERPRINT" ] || return 1
     [ "$(cat "$HN_BANNER_FINGERPRINT" 2>/dev/null)" = "$(hn_banner_fingerprint)" ]
 }
@@ -38,18 +41,23 @@ hn_banner_refresh() {
 
     local dir tmp
     dir="$(dirname "$HN_BANNER_CACHE")"
-    mkdir -p "$dir" 2>/dev/null || return 0
+    hn_ensure_safe_dir "$dir" 755 || return 0
+    # Refuse pre-planted symlinks; never write through them.
+    [ -L "$HN_BANNER_CACHE" ] && return 0
+    [ -L "$HN_BANNER_FINGERPRINT" ] && return 0
     tmp="$(mktemp "$dir/.banner.XXXXXX")" || return 0
     if figlet -f "$HEADER_FONT" -- "$HEADER_TEXT" > "$tmp" 2>/dev/null &&
         [ -s "$tmp" ]; then
         chmod 644 "$tmp"
-        mv "$tmp" "$HN_BANNER_CACHE"
-        hn_banner_fingerprint > "$HN_BANNER_FINGERPRINT"
-        chmod 644 "$HN_BANNER_FINGERPRINT"
+        mv -f "$tmp" "$HN_BANNER_CACHE"
+        hn_banner_fingerprint | hn_atomic_write "$HN_BANNER_FINGERPRINT" 644 ||
+            rm -f "$HN_BANNER_CACHE"
     else
         # Unknown font etc.: drop any stale cache so the header falls
         # back to plain HEADER_TEXT instead of showing an old banner.
-        rm -f "$tmp" "$HN_BANNER_CACHE" "$HN_BANNER_FINGERPRINT"
+        rm -f "$tmp"
+        hn_safe_remove_file "$HN_BANNER_CACHE" || true
+        hn_safe_remove_file "$HN_BANNER_FINGERPRINT" || true
     fi
     return 0
 }

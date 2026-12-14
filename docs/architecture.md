@@ -20,6 +20,7 @@ coreutils/util-linux specifics are assumed (e.g. `date -d`,
 | `src/lib/cache.sh` | Cache defaults and loading |
 | `src/lib/header.sh` | Banner (file / cached figlet / text), server name/role |
 | `src/lib/banner.sh` | figlet banner cache + fingerprint (collector/installer only) |
+| `src/lib/paths.sh` | Safe root-write paths: owner/mode enforcement, symlink refusal, atomic writes |
 | `src/lib/system.sh` | Uptime, load, RAM, disk, IPs; resource percentages |
 | `src/lib/health.sh` | Health checks, updates, Docker, services |
 | `src/lib/identity.sh` | Login user from TTY owner, previous login from wtmp |

@@ -7,3 +7,33 @@ Type=oneshot
 ExecStart=/usr/bin/hello-node-collect
 Nice=10
 IOSchedulingClass=idle
+UMask=0022
+# Sandboxing (audit M-06). The collector still runs as root: it reads
+# the journal, Docker socket, certificate files and a configured
+# backup path. ProtectSystem=strict makes the filesystem read-only
+# except the cache (and apt's own state, which `apt list` may lock);
+# the Docker/D-Bus sockets stay writable so the docker/systemctl
+# clients can talk to their daemons. Optional paths are prefixed
+# with "-" so a missing socket/apt state does not fail the unit.
+# Deliberately not set: PrivateUsers (would hide root-owned certs),
+# ProtectHome=true (BACKUP_PATH may live under /home or /root;
+# read-only keeps it readable), IPAddressDeny (can fail where BPF
+# firewalling is unavailable; the collector makes no network calls).
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_CHOWN CAP_FOWNER
+ReadWritePaths=/var/cache/hello-node -/run/docker.sock -/run/dbus/system_bus_socket -/var/cache/apt -/var/lib/apt/lists

@@ -32,7 +32,12 @@ The installer:
 - links `/usr/bin/hello-node` and `/usr/bin/hello-node-collect`,
 - installs `/etc/update-motd.d/50-hello-node`,
 - creates `/etc/hello-node/config` from the generic example (only if missing),
-- writes the ownership marker `/etc/hello-node/.hello-node-owned`,
+- writes the ownership marker `/etc/hello-node/.hello-node-owned`
+  (verified by content and owner on update/uninstall),
+- backs up pre-existing target files to
+  `/etc/hello-node/backups/foreign-YYYYMMDD-HHMMSS/` first when there
+  is no valid ownership marker, so foreign files are never silently
+  overwritten,
 - installs and enables `hello-node-collect.timer` and fills the cache once,
 - if `HEADER_FONT` is set in an already existing config but figlet is
   missing, asks (a fresh install creates the generic config without a
@@ -86,6 +91,8 @@ overwritten, the current configuration and installed files (program,
 modules, MOTD entry, systemd units) are backed up to
 `/etc/hello-node/backups/update-YYYYMMDD-HHMMSS/` and the backup path
 is printed, so a bad update can be rolled back by copying files back.
+Backups (update, MOTD cleanup, foreign files) are pruned to the
+newest 5 per type; backup directories are mode `700`.
 `bash update.sh --yes` behaves like the installer's `--yes` (consent
 to a figlet apt install when a font is configured, to backing up
 and disabling Debian MOTD leftovers if they reappeared, and to the
@@ -102,7 +109,9 @@ sudo bash uninstall.sh --purge   # removes the configuration too
 Uninstall refuses to run without the ownership marker and requires typing
 `REMOVE`. If the installer backed up Debian MOTD entries, uninstall
 asks whether to restore them (`10-uname` back with its original
-permissions, `/etc/motd` and `/etc/motd.static` content back);
+permissions, `/etc/motd` and `/etc/motd.static` content back).
+Content that changed since the backup is kept as-is (and the backup
+is retained) instead of being overwritten;
 `bash uninstall.sh --yes`
 restores non-interactively, and without a terminal and without
 `--yes` the backup is kept and noted. If the installer created the

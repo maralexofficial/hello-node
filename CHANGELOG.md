@@ -6,6 +6,32 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-14
+
+### Security
+
+- Root-write hardening (audit H-03, M-05, M-06, M-07): managed
+  directories are created with explicit owner/mode (`/etc/hello-node`
+  and cache `755`, backups `700`), symlinked or foreign-owned cache,
+  banner, fingerprint, config, marker and backup paths are refused,
+  and cache/banner/fingerprint/marker/drop-in writes are atomic
+  (temp file + rename) instead of following pre-planted symlinks.
+  Installed files get explicit modes (libraries/units/config `644`,
+  binaries/MOTD entry `755`). Backups are pruned to the newest 5 per
+  type (update, MOTD cleanup, foreign files).
+- Collector unit sandboxing (audit M-06): `ProtectSystem=strict`,
+  `NoNewPrivileges`, `PrivateTmp`, `PrivateDevices`,
+  `ProtectHome=read-only`, kernel/clock/hostname protections and a
+  reduced `CapabilityBoundingSet`; only the cache (plus Docker/D-Bus
+  sockets and apt state) stays writable. See `docs/security.md` for
+  what is deliberately not set and why.
+- Installer overwrite protection (audit M-07): without a valid
+  ownership marker, pre-existing target files are backed up to
+  `/etc/hello-node/backups/foreign-YYYYMMDD-HHMMSS/` before anything
+  is overwritten; update/uninstall verify the marker content and
+  owner; MOTD restore keeps content that changed since the backup
+  (and keeps the backup) instead of overwriting it.
+
 ## [0.4.0] - 2026-12-14
 
 ### Security

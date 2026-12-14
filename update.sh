@@ -152,10 +152,7 @@ fi
 . "$hn_script_dir/scripts/install-common.sh"
 
 hn_require_root
-if [ ! -e "$HN_MARKER" ]; then
-    printf 'hello-node is not installed (no ownership marker). Run: sudo bash install.sh\n' >&2
-    exit 1
-fi
+hn_require_valid_marker
 printf 'Updating hello-node to %s (config is preserved)...\n' \
     "$(cat "$HN_SRC_DIR/VERSION")"
 hn_backup_before_update

@@ -107,7 +107,7 @@ All installer scripts document their flags via `--help`.
 | `/var/cache/hello-node/banner` (+ `.fingerprint`) | Cached figlet banner |
 | `/etc/hello-node/.hello-node-owned` | Ownership marker (uninstall/update guard) |
 | `/etc/systemd/system/hello-node-collect.*` | Collector service + timer |
-| `/etc/hello-node/backups/` | Timestamped backups (before each update, MOTD cleanup) |
+| `/etc/hello-node/backups/` | Timestamped backups, mode `700`, newest 5 per type kept (update, MOTD cleanup, foreign files) |
 | `/etc/ssh/sshd_config.d/60-hello-node.conf` | Optional drop-in disabling SSH's own last-login line (only with consent) |
 
 ## Configuration
@@ -149,7 +149,7 @@ created one; `--purge` deletes those backups and removes the drop-in.
 ```bash
 bash tests/run-tests.sh
 python3 scripts/guard.py .
-shellcheck -x install.sh update.sh uninstall.sh scripts/install-common.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh
+shellcheck -x install.sh update.sh uninstall.sh scripts/install-common.sh scripts/install-motd.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh tests/bootstrap-tests.sh tests/collector-tests.sh tests/hardening-tests.sh
 ```
 
 Demo rendering with fake data:

@@ -49,10 +49,16 @@ fi
 . "$hn_script_dir/scripts/install-common.sh"
 
 hn_require_root
-if [ ! -e "$HN_MARKER" ]; then
-    printf 'No hello-node ownership marker found; refusing to uninstall.\n' >&2
+if ! hn_valid_marker; then
+    printf 'No valid hello-node ownership marker found; refusing to uninstall.\n' >&2
     exit 1
 fi
+for hn_path in "$HN_LIB_DEST" "$HN_DEST/var/cache/hello-node" "$HN_ETC_DEST"; do
+    if [ -L "$hn_path" ]; then
+        printf 'Refusing to remove symlinked path %s\n' "$hn_path" >&2
+        exit 1
+    fi
+done
 
 printf 'This removes hello-node (MOTD, collector, systemd units).\n'
 printf 'Type REMOVE to confirm: '
@@ -65,13 +71,14 @@ fi
 if [ -z "$HN_DEST" ] && command -v systemctl >/dev/null 2>&1; then
     systemctl disable --now hello-node-collect.timer 2>/dev/null || true
 fi
-rm -f "$HN_MOTD_DEST/50-hello-node"
-rm -f "$HN_SYSTEMD_DEST/hello-node-collect.service" \
-      "$HN_SYSTEMD_DEST/hello-node-collect.timer"
-rm -f "$HN_BIN_DEST/hello-node" "$HN_BIN_DEST/hello-node-collect"
-rm -rf "$HN_LIB_DEST"
-rm -rf "$HN_DEST/var/cache/hello-node"
-rm -f "$HN_MARKER"
+hn_safe_remove_file "$HN_MOTD_DEST/50-hello-node"
+hn_safe_remove_file "$HN_SYSTEMD_DEST/hello-node-collect.service"
+hn_safe_remove_file "$HN_SYSTEMD_DEST/hello-node-collect.timer"
+hn_safe_remove_file "$HN_BIN_DEST/hello-node"
+hn_safe_remove_file "$HN_BIN_DEST/hello-node-collect"
+hn_safe_remove_tree "$HN_LIB_DEST"
+hn_safe_remove_tree "$HN_DEST/var/cache/hello-node"
+hn_safe_remove_file "$HN_MARKER"
 
 if [ "$HN_PURGE" -eq 1 ]; then
     hn_maybe_remove_sshd_dropin 1
@@ -81,7 +88,7 @@ else
 fi
 
 if [ "$HN_PURGE" -eq 1 ]; then
-    rm -rf "$HN_ETC_DEST"
+    hn_safe_remove_tree "$HN_ETC_DEST"
     printf 'hello-node removed, including configuration and backups.\n'
 else
     printf 'hello-node removed. Configuration kept in %s\n' "$HN_ETC_DEST"

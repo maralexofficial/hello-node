@@ -179,7 +179,7 @@ HEADER_FONT="slant"
 EOF
 mkdir -p "$TMP/nobin"
 for tool in bash dirname mkdir mktemp chmod mv rm date grep tail cut \
-        basename sha256sum cat sed tr hostname uname; do
+        basename sha256sum cat sed tr hostname uname stat id chown; do
     ln -sf "$(command -v "$tool")" "$TMP/nobin/$tool"
 done
 err="$(PATH="$TMP/nobin" HELLO_NODE_CONFIG="$TMP/figconfig" \
@@ -257,7 +257,7 @@ FAKEEOF
 chmod +x "$TMP/fakebin/apt-get"
 # PATH with the tools the installer needs, fake apt-get, but no figlet.
 for tool in bash dirname mkdir mktemp chmod mv rm cp ln date grep tail cut \
-        basename sha256sum cat sed tr hostname uname find head tar id; do
+        basename sha256sum cat sed tr hostname uname find head tar id stat chown; do
     ln -sf "$(command -v "$tool")" "$TMP/fakebin/$tool"
 done
 export DESTDIR="$TMP/root3"
@@ -654,6 +654,10 @@ check "sshd drop-in: purge removes it" \
     test ! -e "$DESTDIR/etc/ssh/sshd_config.d/60-hello-node.conf"
 unset DESTDIR
 
+
+# Root-write hardening tests (H-03, M-05, M-06, M-07).
+# shellcheck source=tests/hardening-tests.sh
+. tests/hardening-tests.sh
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -12,7 +12,7 @@ with a long-lived token, and never move a published tag.
    ```bash
    bash tests/run-tests.sh
    python3 scripts/guard.py .
-   shellcheck -x install.sh update.sh uninstall.sh scripts/install-common.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh tests/bootstrap-tests.sh
+   shellcheck -x install.sh update.sh uninstall.sh scripts/install-common.sh scripts/install-motd.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh tests/bootstrap-tests.sh tests/collector-tests.sh tests/hardening-tests.sh
    ```
 3. Push the release tree to `main`. At this point the pin in
    `bash install.sh` / `bash update.sh` still points at the previous

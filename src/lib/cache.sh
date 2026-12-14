@@ -43,6 +43,8 @@ hn_load_cache() {
         CACHE_FAILED_SERVICES=""
         return 0
     fi
+    # Never trust a symlinked status cache (audit H-03).
+    [ -L "$HN_CACHE_FILE" ] && return 0
     hn_parse_file "$HN_CACHE_FILE" "$HN_CACHE_KEYS"
 }
 
