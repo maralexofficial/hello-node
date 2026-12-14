@@ -85,3 +85,14 @@ next collector run). When the cache is missing/stale or the journal
 was not readable, the pinboard honestly shows "unknown" instead of a
 false "No failed logins". If the pinboard is disabled, the last login moves
 to the left column.
+
+## Environment overrides (development/testing)
+
+`HELLO_NODE_CONFIG`, `HELLO_NODE_CACHE`, `HELLO_NODE_BANNER_CACHE`,
+`HELLO_NODE_LIB`, `HELLO_NODE_DEMO=1` (fake data) and
+`HELLO_NODE_FORCE_COLOR=1` are honored for non-root users and when
+`HELLO_NODE_ALLOW_OVERRIDES=1` is set explicitly. Running as root
+(renderer under pam_motd, collector timer) they are ignored unless
+explicitly allowed, so login output cannot be redirected or faked
+through the environment. Numeric values are range-checked;
+out-of-range values fall back to the documented defaults.

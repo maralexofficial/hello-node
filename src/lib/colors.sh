@@ -7,7 +7,7 @@ C_RESET="" C_BOLD="" C_DIM="" C_ACCENT="" C_OK="" C_WARN="" C_CRIT=""
 hn_init_colors() {
     if [ -n "${NO_COLOR:-}" ] || [ "${TERM:-dumb}" = "dumb" ] || [ ! -t 1 ]; then
         # Demo/test rendering may force colors via HELLO_NODE_FORCE_COLOR=1.
-        [ "${HELLO_NODE_FORCE_COLOR:-0}" = "1" ] || return 0
+        hn_allow_overrides && [ "${HELLO_NODE_FORCE_COLOR:-0}" = "1" ] || return 0
     fi
     C_RESET=$'\033[0m'
     C_BOLD=$'\033[1m'

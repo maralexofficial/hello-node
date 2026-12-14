@@ -20,7 +20,10 @@ HN_SSHD_MANIFEST="$HN_BACKUP_ROOT/sshd-dropin.manifest"
 # Set to 1 by --yes: consent to apt installs and MOTD cleanup/restore.
 HN_YES="${HN_YES:-0}"
 # Prompt device; overridable for tests, /dev/tty on real systems.
-HN_TTY="${HELLO_NODE_TTY:-/dev/tty}"
+HN_TTY="/dev/tty"
+if [ -n "$HN_DEST" ] && [ -n "${HELLO_NODE_TTY:-}" ]; then
+    HN_TTY="$HELLO_NODE_TTY"
+fi
 # Backup retention per type (audit M-05): newest N update, MOTD
 # cleanup and foreign-file backups are kept, older ones pruned.
 HN_BACKUP_KEEP=5
@@ -256,9 +259,11 @@ hn_maybe_install_figlet() {
 # first login already shows it (the collector keeps it fresh afterwards).
 hn_generate_banner() {
     (
+        HELLO_NODE_ALLOW_OVERRIDES=1
         HELLO_NODE_CONFIG="$HN_ETC_DEST/config"
         HELLO_NODE_BANNER_CACHE="$HN_DEST/var/cache/hello-node/banner"
-        export HELLO_NODE_CONFIG HELLO_NODE_BANNER_CACHE
+        export HELLO_NODE_ALLOW_OVERRIDES HELLO_NODE_CONFIG \
+            HELLO_NODE_BANNER_CACHE
         # shellcheck source=src/lib/config.sh
         . "$HN_SRC_DIR/src/lib/config.sh"
         # shellcheck source=src/lib/paths.sh

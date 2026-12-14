@@ -6,6 +6,25 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-14
+
+### Fixed
+
+- Correctness edges (audit M-01, M-03, M-04, M-09, M-10): terminal
+  control characters are stripped from config/cache values, banner
+  files and session data before printing; a stale status cache is
+  flagged in Health and certificate/backup blocks show "unknown
+  (stale cache)" instead of presenting old values as current;
+  numeric config is strictly validated with range checks and
+  defaults (threshold pairs, cert/backup days, layout width, menu
+  timeout); layout counts wide glyphs, truncates overlong lines
+  with an ellipsis so the pinboard divider stays put, and absurd
+  `COLUMNS` values are ignored; environment overrides
+  (`HELLO_NODE_CONFIG/CACHE/BANNER_CACHE/LIB/DEMO/FORCE_COLOR`) are
+  ignored when running as root unless
+  `HELLO_NODE_ALLOW_OVERRIDES=1` is set explicitly (tests/demo),
+  and `HELLO_NODE_TTY` only applies in DESTDIR mode.
+
 ## [0.4.1] - 2026-12-14
 
 ### Security

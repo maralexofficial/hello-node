@@ -51,7 +51,7 @@ hn_pinboard_ssh() {
     user="$(hn_login_user)"
     info="$(hn_last_login_info "$user")"
     formatted="$(printf '%s' "$info" | cut -d'|' -f1)"
-    host="$(printf '%s' "$info" | cut -d'|' -f2)"
+    host="$(printf '%s' "$info" | cut -d'|' -f2 | hn_sanitize_stream)"
     epoch="$(printf '%s' "$info" | cut -d'|' -f3)"
 
     if hn_is_true "$SHOW_LAST_LOGIN" && [ -n "$user" ]; then
@@ -84,7 +84,7 @@ hn_pinboard_ssh() {
     fi
     local sessions users
     sessions="$(who 2>/dev/null | grep -c . || true)"
-    users="$(who 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ')"
+    users="$(who 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' | hn_sanitize_stream)"
     printf '  Sessions: %s' "$sessions"
     [ -n "$users" ] && printf ' (%s)' "$(printf '%s' "$users" | sed 's/ $//')"
     printf '\n'
@@ -110,8 +110,13 @@ EOF
 
 hn_pinboard_certs() {
     [ -n "$CACHE_CERT_MIN_DAYS" ] || return 0
+    if [ "$HN_DEMO" != "1" ] && ! hn_cache_fresh; then
+        printf '\n%sCertificates%s\n' "$C_BOLD" "$C_RESET"
+        printf '  ? Certificate status unknown (stale cache)\n'
+        return 0
+    fi
     local days warn_days
-    days="$(hn_num "$CACHE_CERT_MIN_DAYS" 9999)"
+    days="$(hn_signed_num "$CACHE_CERT_MIN_DAYS" 9999)"
     warn_days="$(hn_num "$CERT_WARN_DAYS" 14)"
     printf '\n%sCertificates%s\n' "$C_BOLD" "$C_RESET"
     if [ "$days" -lt 0 ]; then
@@ -141,6 +146,11 @@ hn_backup_age_days() {
 hn_pinboard_backup() {
     local age max_age
     age="$(hn_backup_age_days)" || return 0
+    if [ "$HN_DEMO" != "1" ] && ! hn_cache_fresh; then
+        printf '\n%sBackup%s\n' "$C_BOLD" "$C_RESET"
+        printf '  ? Backup status unknown (stale cache)\n'
+        return 0
+    fi
     max_age="$(hn_num "$BACKUP_MAX_AGE_DAYS" 7)"
     printf '\n%sBackup%s\n' "$C_BOLD" "$C_RESET"
     if [ "$age" -gt "$max_age" ]; then

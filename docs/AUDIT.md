@@ -6,12 +6,16 @@ the code. Analysis only — no code behavior was changed and nothing was
 pushed. Documentation errors found were corrected locally (listed at
 the end).
 
-**Status update (0.4.1, 2026-12-14):** Phase 3 complete: H-03,
+**Status update (0.4.2, 2026-12-14):** Phase 4 complete: M-01,
+M-03, M-04, M-09 and M-10 fixed in 0.4.2 (escape stripping, stale
+cache flagging, numeric validation, layout truncation/width,
+root env-override rules). Remaining: M-11, L-01–L-08 (0 High,
+1 Medium, 8 Low). Phase 3 complete (0.4.1): H-03,
 M-05, M-06 and M-07 fixed in 0.4.1 (safe root-write paths with
 owner/mode enforcement and atomic writes, explicit installed-file
 modes, backup pruning to the newest 5 per type, collector systemd
 sandboxing, foreign-file backup on install, marker content/owner
-verification, restore keeps changed MOTD content). Remaining:
+verification, restore keeps changed MOTD content). Remaining after phase 3:
 M-01, M-03, M-04, M-09–M-11, L-01–L-08 (0 High, 6 Medium, 8 Low).
 Phase 1 complete. H-02 fixed
 in 0.3.0 (identity from TTY owner, last login integrated into the
@@ -136,6 +140,8 @@ writes; installer, collector and banner cache use it throughout.
 
 ### M-01 — Terminal escape injection through displayed strings
 
+**Fixed in 0.4.2:** control characters stripped at parse/print time.
+
 Config values (`HEADER_TEXT`, `SERVER_ROLE`, `SERVER_NAME_OVERWRITE`),
 `HEADER_FILE` content, cache values (`CACHE_CERT_NAME` from a
 directory name), failed-service names, `who` user names and the
@@ -160,12 +166,16 @@ instead of a false ✓.
 
 ### M-03 — Stale cache is presented as current
 
+**Fixed in 0.4.2:** stale cache flagged; cert/backup show unknown.
+
 `CACHE_COLLECTED_AT` is written but never checked. If the timer dies
 or the collector fails, reboot/update/Docker/cert lines keep showing
 old values indefinitely with no age hint. Fix: warn when the cache
 is older than e.g. 2× the timer interval.
 
 ### M-04 — Numeric validation gaps
+
+**Fixed in 0.4.2:** strict unsigned/signed parsing + range checks.
 
 `hn_num` accepts `-5` and a lone `-` (the latter makes `[ -ge ]`
 print errors at login); warn > crit thresholds, negative
@@ -222,6 +232,8 @@ counting (and optionally backup age) into the collector cache.
 
 ### M-09 — Layout width calculation
 
+**Fixed in 0.4.2:** wide-glyph counting, truncation, COLUMNS sanity.
+
 `hn_visible_len` counts characters, not terminal cells: `📌`/`✓`/`⚠`
 and other wide glyphs misalign the divider; left-column lines wider
 than the fixed 58 columns (long banner, long failed-service list)
@@ -230,6 +242,8 @@ as-is. Fix: cap/wrap left lines, compute width conservatively, or
 accept and document.
 
 ### M-10 — Environment override surface
+
+**Fixed in 0.4.2:** root ignores overrides unless explicitly allowed; documented.
 
 `HELLO_NODE_CONFIG/CACHE/BANNER_CACHE/LIB/DEMO/FORCE_COLOR` (renderer
 + collector) and `HELLO_NODE_REPO_URL/TARBALL_URL/TTY` (installer)

@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Correctness-edge tests (audit M-01, M-03, M-04, M-09, M-10),
+# sourced by run-tests.sh. Uses $TMP, ok/bad/check from the runner.
+# shellcheck disable=SC2154
+
+# --- M-01: terminal escape injection is stripped ------------------------------
+printf 'HEADER_TEXT="EVIL\\033[31mRED\\033]8;;http://x\\aLINK"\nSERVER_ROLE="role\\033[2J"\n' \
+    > "$TMP/evilconfig"
+# The config file contains literal backslash escapes; write real ones:
+printf 'HEADER_TEXT="EVIL\033[31mRED"\nSERVER_ROLE="role\033[2J"\n' \
+    > "$TMP/evilconfig"
+out="$(HELLO_NODE_CONFIG="$TMP/evilconfig" HELLO_NODE_DEMO=1 COLUMNS=120 \
+    bash src/hello-node 2>/dev/null)"
+case "$out" in *$'\033[31mRED'*|*$'\033[2J'*)
+    bad "escape injection: config escapes stripped" ;;
+    *EVIL*) ok "escape injection: config escapes stripped" ;;
+    *) bad "escape injection: config escapes stripped" ;; esac
+
+printf 'BANNER\033[31mRED\033[0m\n' > "$TMP/evilbanner.txt"
+printf 'HEADER_FILE="%s"\n' "$TMP/evilbanner.txt" > "$TMP/evilconfig2"
+out="$(HELLO_NODE_CONFIG="$TMP/evilconfig2" HELLO_NODE_DEMO=1 COLUMNS=120 \
+    bash src/hello-node 2>/dev/null)"
+case "$out" in *$'\033[31m'*) bad "escape injection: banner file stripped" ;;
+    *BANNER*) ok "escape injection: banner file stripped" ;;
+    *) bad "escape injection: banner file stripped" ;; esac
+
+# Cache values (cert name, failed services) are sanitized at parse.
+printf 'CACHE_CERT_NAME="evil\033[31m.example"\nCACHE_CERT_MIN_DAYS=3\nCACHE_COLLECTED_AT=x\nCACHE_COLLECTED_EPOCH=%s\n' \
+    "$(date +%s)" > "$TMP/evilcache"
+out="$(HELLO_NODE_CONFIG="$TMP/none" HELLO_NODE_CACHE="$TMP/evilcache" \
+    COLUMNS=120 bash src/hello-node 2>/dev/null)"
+case "$out" in *$'\033[31m'*) bad "escape injection: cache values stripped" ;;
+    *) ok "escape injection: cache values stripped" ;; esac
+
+# --- M-03: stale cache is flagged, cert/backup unknown -------------------------
+printf 'CACHE_COLLECTED_AT=old\nCACHE_COLLECTED_EPOCH=%s\nCACHE_REBOOT_REQUIRED=no\nCACHE_UPDATES_TOTAL=0\nCACHE_UPDATES_SECURITY=0\nCACHE_CERT_MIN_DAYS=90\nCACHE_CERT_NAME=example.org\nCACHE_BACKUP_NEWEST_EPOCH=%s\n' \
+    "$(( $(date +%s) - 99999 ))" "$(date +%s)" > "$TMP/stalecache"
+printf 'BACKUP_PATH="%s"\n' "$TMP" > "$TMP/backupcfg"
+out="$(HELLO_NODE_CONFIG="$TMP/backupcfg" HELLO_NODE_CACHE="$TMP/stalecache" \
+    COLUMNS=120 bash src/hello-node 2>/dev/null)"
+case "$out" in *"Status cache is stale"*)
+    ok "stale cache: health warning shown" ;;
+    *) bad "stale cache: health warning shown" ;; esac
+case "$out" in *"Certificate status unknown (stale cache)"*)
+    ok "stale cache: certs unknown instead of current" ;;
+    *) bad "stale cache: certs unknown instead of current" ;; esac
+case "$out" in *"Backup status unknown (stale cache)"*)
+    ok "stale cache: backup unknown instead of current" ;;
+    *) bad "stale cache: backup unknown instead of current" ;; esac
+
+# --- M-04: numeric validation ---------------------------------------------------
+if (
+    . src/lib/config.sh
+    [ "$(hn_num -5 80)" = "80" ] &&
+    [ "$(hn_num - 80)" = "80" ] &&
+    [ "$(hn_num 9999999999 80)" = "80" ] &&
+    [ "$(hn_num 42 80)" = "42" ] &&
+    [ "$(hn_signed_num -3 9999)" = "-3" ] &&
+    [ "$(hn_signed_num - 9999)" = "9999" ]
+); then ok "numeric: strict unsigned/signed parsing"
+else bad "numeric: strict unsigned/signed parsing"; fi
+
+cat > "$TMP/numconfig" <<'EOF'
+DISK_WARN_PERCENT=95
+DISK_CRIT_PERCENT=90
+CERT_WARN_DAYS=-5
+LAYOUT_MIN_WIDTH=1
+MENU_TIMEOUT=0
+BACKUP_MAX_AGE_DAYS=99999
+EOF
+if (
+    . src/lib/config.sh
+    HN_CONFIG_FILE="$TMP/numconfig"
+    hn_load_config
+    [ "$DISK_WARN_PERCENT" = "80" ] && [ "$DISK_CRIT_PERCENT" = "90" ] &&
+    [ "$CERT_WARN_DAYS" = "14" ] && [ "$LAYOUT_MIN_WIDTH" = "100" ] &&
+    [ "$MENU_TIMEOUT" = "10" ] && [ "$BACKUP_MAX_AGE_DAYS" = "7" ]
+); then ok "numeric: out-of-range config falls back to defaults"
+else bad "numeric: out-of-range config falls back to defaults"; fi
+
+# --- M-09: layout width, truncation, COLUMNS sanity ------------------------------
+if (
+    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
+    [ "$(hn_visible_len '📌 Pinboard')" = "11" ] &&
+    [ "$(hn_truncate_visible 'abcdefghijklmnopqrstuvwxyz' 10)" = "abcdefghi…" ] &&
+    [ "$(COLUMNS=99999 hn_terminal_width)" = "80" ] &&
+    [ "$(COLUMNS=abc hn_terminal_width)" -ge 20 ]
+); then ok "layout: wide glyphs, truncation, COLUMNS sanity"
+else bad "layout: wide glyphs, truncation, COLUMNS sanity"; fi
+
+# Long left lines do not push the pinboard divider right.
+printf 'HEADER_TEXT="%s"\n' \
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" \
+    > "$TMP/longconfig"
+out="$(HELLO_NODE_CONFIG="$TMP/longconfig" HELLO_NODE_DEMO=1 COLUMNS=120 \
+    bash src/hello-node 2>/dev/null)"
+divider_line="$(printf '%s\n' "$out" | grep '│' | head -n 1)"
+divider_pos="$(printf '%s' "${divider_line%%│*}" | wc -m)"
+check "layout: divider stays at fixed column" \
+    test "$divider_pos" -le 62
+
+# --- M-10: root ignores environment overrides unless explicitly allowed ----------
+if [ "$(id -u)" -eq 0 ]; then
+    out="$(env -u HELLO_NODE_ALLOW_OVERRIDES HELLO_NODE_DEMO=1 \
+        HELLO_NODE_CONFIG="$TMP/evilconfig" COLUMNS=120 \
+        bash src/hello-node 2>/dev/null)"
+    case "$out" in *EVIL*|*"expires in 9"*)
+        bad "overrides: root ignores demo/config env" ;;
+        *) ok "overrides: root ignores demo/config env" ;; esac
+    out="$(HELLO_NODE_ALLOW_OVERRIDES=1 HELLO_NODE_DEMO=1 COLUMNS=120 \
+        bash src/hello-node 2>/dev/null)"
+    case "$out" in *Pinboard*)
+        ok "overrides: explicit allow enables demo" ;;
+        *) bad "overrides: explicit allow enables demo" ;; esac
+else
+    ok "overrides: root check skipped (non-root test run)"
+    ok "overrides: explicit allow check skipped (non-root test run)"
+fi

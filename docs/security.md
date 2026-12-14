@@ -37,6 +37,17 @@
   cache are parsed line by line against a key whitelist. They are never
   sourced, `eval`ed or otherwise executed, so a malicious or broken config
   cannot run commands at login time.
+- **Terminal escapes.** Control characters are stripped from
+  config/cache values, banner files and session data before
+  printing, so embedded ANSI/OSC sequences cannot reach the
+  terminal of everyone who logs in.
+- **Environment overrides.** `HELLO_NODE_CONFIG`, `HELLO_NODE_CACHE`,
+  `HELLO_NODE_BANNER_CACHE`, `HELLO_NODE_LIB`, `HELLO_NODE_DEMO` and
+  `HELLO_NODE_FORCE_COLOR` are honored for non-root users (own
+  session/demo) and with explicit `HELLO_NODE_ALLOW_OVERRIDES=1`
+  (tests). A root renderer/collector ignores them, so a stray
+  environment cannot redirect paths or fake demo data at login.
+  `HELLO_NODE_TTY` only applies in DESTDIR test mode.
 - **No secrets.** hello-node needs no credentials and stores none. The
   cache contains only counts and dates and is world-readable by design.
 - **No network at login.** Certificate expiry is read from local cert

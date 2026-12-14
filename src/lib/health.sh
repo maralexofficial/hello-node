@@ -6,6 +6,10 @@
 hn_module_health() {
     hn_is_true "$SHOW_HEALTH" || return 0
     printf '\n%sHealth%s\n' "$C_BOLD" "$C_RESET"
+    if [ "$HN_DEMO" != "1" ] && hn_cache_available && ! hn_cache_fresh; then
+        printf '  %s Status cache is stale (collector timer?)\n' \
+            "$(hn_symbol warn)"
+    fi
 
     if hn_cache_available; then
         if [ "$CACHE_REBOOT_REQUIRED" = "yes" ]; then
@@ -73,7 +77,7 @@ hn_module_last_login() {
     [ -n "$user" ] || return 0
     info="$(hn_last_login_info "$user")"
     formatted="$(printf '%s' "$info" | cut -d'|' -f1)"
-    host="$(printf '%s' "$info" | cut -d'|' -f2)"
+    host="$(printf '%s' "$info" | cut -d'|' -f2 | hn_sanitize_stream)"
     printf '\n%sLast login%s\n' "$C_BOLD" "$C_RESET"
     if [ -n "$formatted" ]; then
         printf '  %s' "$formatted"

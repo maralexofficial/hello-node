@@ -6,7 +6,9 @@
 # certs, backup).
 set -u
 
-HN_LIB_DIR="${HELLO_NODE_LIB:-$(cd "$(dirname "$0")" && pwd)/lib}"
+HN_LIB_DIR="$(cd "$(dirname "$0")" && pwd)/lib"
+# HELLO_NODE_LIB override: non-root or explicit allow only (M-10).
+if [ -n "${HELLO_NODE_LIB:-}" ] && { [ "${HELLO_NODE_ALLOW_OVERRIDES:-0}" = "1" ] || [ "$(id -u)" -ne 0 ]; }; then HN_LIB_DIR="$HELLO_NODE_LIB"; fi
 if [ ! -d "$HN_LIB_DIR" ]; then
     HN_LIB_DIR="/usr/lib/hello-node/lib"
 fi

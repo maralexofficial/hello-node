@@ -4,9 +4,34 @@
 # Format: KEY=value per line, '#' comments, optional double quotes.
 # Only whitelisted keys are accepted; anything else is ignored.
 
-HN_CONFIG_FILE="${HELLO_NODE_CONFIG:-/etc/hello-node/config}"
-HN_CACHE_FILE="${HELLO_NODE_CACHE:-/var/cache/hello-node/status}"
-HN_DEMO="${HELLO_NODE_DEMO:-0}"
+# Environment overrides (audit M-10): honored for non-root users
+# (own session/demo) and when HELLO_NODE_ALLOW_OVERRIDES=1 is set
+# explicitly (tests, installer banner generation). A root renderer
+# or collector ignores them, so a stray environment cannot redirect
+# config/cache paths or fake demo data at login.
+hn_allow_overrides() {
+    [ "${HELLO_NODE_ALLOW_OVERRIDES:-0}" = "1" ] && return 0
+    [ "$(id -u)" -ne 0 ]
+}
+if hn_allow_overrides; then
+    HN_CONFIG_FILE="${HELLO_NODE_CONFIG:-/etc/hello-node/config}"
+    HN_CACHE_FILE="${HELLO_NODE_CACHE:-/var/cache/hello-node/status}"
+    HN_DEMO="${HELLO_NODE_DEMO:-0}"
+else
+    HN_CONFIG_FILE="/etc/hello-node/config"
+    HN_CACHE_FILE="/var/cache/hello-node/status"
+    HN_DEMO="0"
+fi
+
+# Strip terminal control characters (audit M-01): ESC and other C0
+# controls except tab/newline, plus DEL. Applied to every config /
+# cache value and to banner file content before printing.
+hn_sanitize_text() {
+    printf '%s' "$1" | tr -d '\000-\010\013-\037\177'
+}
+hn_sanitize_stream() {
+    tr -d '\000-\010\013-\037\177'
+}
 
 # Defaults (config only overrides)
 HEADER_TEXT=""
@@ -69,6 +94,7 @@ hn_parse_file() {
         case "$value" in
             \"*\") value="${value#\"}"; value="${value%\"}" ;;
         esac
+        value="$(hn_sanitize_text "$value")"
         printf -v "$key" '%s' "$value"
     done < "$file"
 }
@@ -83,6 +109,27 @@ hn_load_config() {
         ''|*[!A-Za-z0-9_-]*|-*|_*) HEADER_FONT="" ;;
     esac
     [ "${#HEADER_FONT}" -le 64 ] || HEADER_FONT=""
+    hn_validate_numbers
+}
+
+# Range checks (audit M-04): invalid values fall back to defaults.
+hn_validate_numbers() {
+    local pair warn crit warn_name crit_name
+    for pair in DISK RAM SWAP LOAD; do
+        warn_name="${pair}_WARN_PERCENT"
+        crit_name="${pair}_CRIT_PERCENT"
+        warn="$(hn_num_range "${!warn_name}" 80 0 100)"
+        crit="$(hn_num_range "${!crit_name}" 90 0 100)"
+        if [ "$warn" -gt "$crit" ]; then
+            warn=80; crit=90
+        fi
+        printf -v "${pair}_WARN_PERCENT" '%s' "$warn"
+        printf -v "${pair}_CRIT_PERCENT" '%s' "$crit"
+    done
+    CERT_WARN_DAYS="$(hn_num_range "$CERT_WARN_DAYS" 14 0 3650)"
+    BACKUP_MAX_AGE_DAYS="$(hn_num_range "$BACKUP_MAX_AGE_DAYS" 7 0 3650)"
+    LAYOUT_MIN_WIDTH="$(hn_num_range "$LAYOUT_MIN_WIDTH" 100 40 500)"
+    MENU_TIMEOUT="$(hn_num_range "$MENU_TIMEOUT" 10 1 300)"
 }
 
 # Effective server name: hostname in auto mode, overwrite value otherwise.
@@ -98,7 +145,30 @@ hn_is_true() {
     case "$1" in true|yes|1|on) return 0 ;; *) return 1 ;; esac
 }
 
-# Numeric config with fallback: hn_num <value> <fallback>
+# Unsigned numeric config with fallback: hn_num <value> <fallback>.
+# Strict digits only (audit M-04): no sign, no lone "-", bounded
+# length so shell arithmetic cannot overflow.
 hn_num() {
-    case "$1" in ''|*[!0-9-]*) printf '%s' "$2" ;; *) printf '%s' "$1" ;; esac
+    case "$1" in ''|*[!0-9]*) printf '%s' "$2"; return 0 ;; esac
+    [ "${#1}" -le 9 ] || { printf '%s' "$2"; return 0; }
+    printf '%s' "$1"
+}
+
+# Signed variant for values that may be negative (certificate days).
+hn_signed_num() {
+    local digits="${1#-}"
+    case "$digits" in ''|*[!0-9]*) printf '%s' "$2"; return 0 ;; esac
+    [ "${#digits}" -le 9 ] || { printf '%s' "$2"; return 0; }
+    printf '%s' "$1"
+}
+
+# hn_num_range <value> <fallback> <min> <max>
+hn_num_range() {
+    local value
+    value="$(hn_num "$1" "$2")"
+    if [ "$value" -lt "$3" ] || [ "$value" -gt "$4" ]; then
+        printf '%s' "$2"
+    else
+        printf '%s' "$value"
+    fi
 }

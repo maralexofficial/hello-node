@@ -3,6 +3,8 @@
 # hello-node test suite. Usage: bash tests/run-tests.sh
 # shellcheck disable=SC2030,SC2031  # HN_DEMO set inside test subshells on purpose
 set -u
+# Tests run as root in CI/VMs; opt in to env overrides (audit M-10).
+export HELLO_NODE_ALLOW_OVERRIDES=1
 cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 2
 
 PASS=0 FAIL=0
@@ -658,6 +660,10 @@ unset DESTDIR
 # Root-write hardening tests (H-03, M-05, M-06, M-07).
 # shellcheck source=tests/hardening-tests.sh
 . tests/hardening-tests.sh
+
+# Correctness-edge tests (M-01, M-03, M-04, M-09, M-10).
+# shellcheck source=tests/correctness-tests.sh
+. tests/correctness-tests.sh
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

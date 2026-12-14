@@ -3,16 +3,35 @@
 # Two-column layout: main content left, pinboard right.
 # Narrow terminals fall back to a single column (pinboard below).
 
-# Visible length of a string without ANSI escapes.
+# Strip ANSI CSI/OSC escape sequences from a string.
+hn_strip_ansi() {
+    printf '%s' "$1" | sed -e 's/\x1b\[[0-9;]*[A-Za-z]//g' \
+        -e 's/\x1b\][^\x07]*\x07//g' -e 's/\x1b.//g'
+}
+
+# Visible terminal-cell length without ANSI escapes (audit M-09):
+# character count plus one extra cell for known wide glyphs.
 hn_visible_len() {
-    local plain
-    plain="$(printf '%s' "$1" | sed -e 's/\x1b\[[0-9;]*m//g')"
-    printf '%s' "${#plain}"
+    local plain extra=0 LC_ALL=C.utf8
+    plain="$(hn_strip_ansi "$1")"
+    case "$plain" in *📌*) extra=$((extra + 1)) ;; esac
+    printf '%s' $((${#plain} + extra))
+}
+
+# Truncate a line to a visible width, marking the cut with an
+# ellipsis. Colored lines that fit are returned unchanged; lines
+# that do not fit lose their colors rather than breaking layout.
+hn_truncate_visible() {
+    local line="$1" width="$2" plain LC_ALL=C.utf8
+    [ "$(hn_visible_len "$line")" -le "$width" ] && { printf '%s' "$line"; return 0; }
+    plain="$(hn_strip_ansi "$line")"
+    printf '%s…' "${plain:0:$((width - 1))}"
 }
 
 # Pad a (possibly colored) line to a visible width.
 hn_pad() {
     local line="$1" width="$2" len pad
+    line="$(hn_truncate_visible "$line" "$width")"
     len="$(hn_visible_len "$line")"
     pad=$((width - len))
     if [ "$pad" -gt 0 ]; then
@@ -27,6 +46,8 @@ hn_terminal_width() {
     case "$cols" in ''|*[!0-9]*)
         cols="$(tput cols 2>/dev/null || printf '80')" ;;
     esac
+    # Never trust an absurd COLUMNS value (audit M-09).
+    cols="$(hn_num_range "$cols" 80 20 500)"
     printf '%s' "$cols"
 }
 
@@ -59,9 +80,10 @@ hn_render_columns() {
         right="${right_lines[i]:-}"
         if [ -n "$right" ]; then
             printf '%s %s│%s %s\n' \
-                "$(hn_pad "$left" "$left_width")" "$C_DIM" "$C_RESET" "$right"
+                "$(hn_pad "$left" "$left_width")" "$C_DIM" "$C_RESET" \
+                "$(hn_truncate_visible "$right" $((width - left_width - 3)))"
         else
-            printf '%s\n' "$left"
+            printf '%s\n' "$(hn_truncate_visible "$left" "$width")"
         fi
     done
 }

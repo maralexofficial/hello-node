@@ -5,7 +5,11 @@
 # A fingerprint of HEADER_FONT + HEADER_TEXT sits next to the cache so a
 # config change regenerates the banner on the next collector run.
 
-HN_BANNER_CACHE="${HELLO_NODE_BANNER_CACHE:-/var/cache/hello-node/banner}"
+if hn_allow_overrides; then
+    HN_BANNER_CACHE="${HELLO_NODE_BANNER_CACHE:-/var/cache/hello-node/banner}"
+else
+    HN_BANNER_CACHE="/var/cache/hello-node/banner"
+fi
 HN_BANNER_FINGERPRINT="$HN_BANNER_CACHE.fingerprint"
 
 # Font names are passed to figlet as a plain argument, never evaluated.

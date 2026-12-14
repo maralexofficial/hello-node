@@ -7,11 +7,11 @@
 hn_module_header() {
     if [ -n "$HEADER_FILE" ] && [ -r "$HEADER_FILE" ]; then
         printf '%s' "$C_ACCENT"
-        cat "$HEADER_FILE"
+        hn_sanitize_stream < "$HEADER_FILE"
         printf '%s' "$C_RESET"
     elif [ -n "$HEADER_FONT" ] && hn_banner_cache_fresh; then
         printf '%s' "$C_ACCENT"
-        cat "$HN_BANNER_CACHE"
+        hn_sanitize_stream < "$HN_BANNER_CACHE"
         printf '%s' "$C_RESET"
     elif [ -n "$HEADER_TEXT" ]; then
         printf '%s%s%s%s\n' "$C_BOLD" "$C_ACCENT" "$HEADER_TEXT" "$C_RESET"
