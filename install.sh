@@ -18,11 +18,12 @@ Installs hello-node (MOTD, collector, systemd timer) and creates
 /etc/hello-node/config if missing. An existing configuration is kept.
 
 Options:
-  --yes, -y   Non-interactive: consent to installing figlet via apt
-              when HEADER_FONT is configured but figlet is missing.
-              Without --yes, figlet is only installed after an
-              interactive prompt; without a terminal it is skipped
-              and the header falls back to plain text.
+  --yes, -y   Non-interactive consent: install figlet via apt when
+              HEADER_FONT is configured but figlet is missing, and
+              back up + disable existing Debian MOTD entries
+              (10-uname, /etc/motd) so only hello-node shows.
+              Without --yes, both happen only after an interactive
+              prompt; without a terminal they are skipped and noted.
   --help, -h  Show this help.
 
 One-liner (downloads the repo and installs from there):
@@ -67,6 +68,7 @@ printf 'Installing hello-node %s...\n' "$(cat "$HN_SRC_DIR/VERSION")"
 hn_install_files
 hn_install_config_if_missing
 hn_maybe_install_figlet
+hn_maybe_cleanup_system_motd
 hn_generate_banner
 hn_enable_timer
 printf 'Done. Log in again to see your new MOTD.\n'

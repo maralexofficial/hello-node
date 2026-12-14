@@ -12,8 +12,11 @@ HN_MOTD_DEST="$HN_DEST/etc/update-motd.d"
 HN_SYSTEMD_DEST="$HN_DEST/etc/systemd/system"
 HN_MARKER="$HN_ETC_DEST/.hello-node-owned"
 HN_BACKUP_ROOT="$HN_ETC_DEST/backups"
-# Set to 1 by install.sh/update.sh --yes: consent to apt installs.
+HN_MOTD_FILE="$HN_DEST/etc/motd"
+# Set to 1 by --yes: consent to apt installs and MOTD cleanup/restore.
 HN_YES="${HN_YES:-0}"
+# Prompt device; overridable for tests, /dev/tty on real systems.
+HN_TTY="${HELLO_NODE_TTY:-/dev/tty}"
 
 hn_require_root() {
     if [ -z "$HN_DEST" ] && [ "$(id -u)" -ne 0 ]; then
@@ -143,4 +146,141 @@ hn_generate_banner() {
         hn_load_config
         hn_banner_refresh
     ) || true
+}
+
+# Ask a yes/no question on the terminal. Returns 0 for yes, 1 for no,
+# 2 when no terminal is available (caller decides the fallback).
+# --yes (HN_YES=1) is consent and never prompts. In DESTDIR mode there
+# is no real terminal unless HELLO_NODE_TTY points at one (tests).
+hn_ask_yes() {
+    local question="$1" answer
+    [ "$HN_YES" = "1" ] && return 0
+    if [ -n "$HN_DEST" ] && [ -z "${HELLO_NODE_TTY:-}" ]; then
+        return 2
+    fi
+    if [ ! -r "$HN_TTY" ] || [ ! -w "$HN_TTY" ]; then
+        return 2
+    fi
+    printf '%s [y/N] ' "$question" >> "$HN_TTY"
+    IFS= read -r answer < "$HN_TTY" || answer=""
+    case "$answer" in
+        y|Y|yes|YES) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Detect known Debian MOTD leftovers: 10-uname and/or a non-empty
+# /etc/motd. Prints a comma-separated list of what was found (empty
+# when clean). Other entries (e.g. 92-unattended-upgrades) are never
+# touched.
+hn_motd_leftovers() {
+    local found=""
+    if [ -e "$HN_MOTD_DEST/10-uname" ]; then
+        found="10-uname"
+    fi
+    if [ -s "$HN_MOTD_FILE" ]; then
+        [ -n "$found" ] && found="$found, "
+        found="${found}/etc/motd"
+    fi
+    printf '%s' "$found"
+}
+
+# Back up the leftovers and disable them so only hello-node shows.
+# 10-uname is moved into the backup (permissions preserved), /etc/motd
+# is copied and then truncated (the file itself stays). A manifest in
+# the backup dir records what was cleaned so uninstall can restore it.
+hn_cleanup_system_motd() {
+    local stamp dir
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    dir="$HN_BACKUP_ROOT/motd-cleanup-$stamp"
+    [ -e "$dir" ] && dir="$dir-$$"
+    mkdir -p "$dir"
+    : > "$dir/manifest"
+    if [ -e "$HN_MOTD_DEST/10-uname" ]; then
+        mv "$HN_MOTD_DEST/10-uname" "$dir/10-uname"
+        printf '10-uname\n' >> "$dir/manifest"
+    fi
+    if [ -s "$HN_MOTD_FILE" ]; then
+        cp -a "$HN_MOTD_FILE" "$dir/motd"
+        : > "$HN_MOTD_FILE"
+        printf 'motd\n' >> "$dir/manifest"
+    fi
+    printf 'Existing MOTD entries backed up to %s and disabled.\n' "$dir"
+}
+
+# Offer to clean up Debian MOTD leftovers during install/update.
+hn_maybe_cleanup_system_motd() {
+    local found rc
+    found="$(hn_motd_leftovers)"
+    [ -n "$found" ] || return 0
+    rc=0
+    hn_ask_yes "Found existing MOTD entries ($found). Back them up and disable them so only hello-node shows?" || rc=$?
+    case "$rc" in
+        0) hn_cleanup_system_motd ;;
+        1) printf 'Keeping existing MOTD entries (%s).\n' "$found" ;;
+        *)
+            printf 'Note: existing MOTD entries found (%s); they will show\n' "$found"
+            printf 'alongside hello-node. Re-run interactively or with --yes\n'
+            printf 'to back them up and disable them.\n'
+            ;;
+    esac
+}
+
+# Newest motd-cleanup backup dir with a manifest, or empty.
+hn_latest_motd_cleanup_backup() {
+    local dir
+    for dir in "$HN_BACKUP_ROOT"/motd-cleanup-*; do
+        [ -f "$dir/manifest" ] && printf '%s\n' "$dir"
+    done | sort | tail -n 1
+}
+
+# Restore the entries recorded in a motd-cleanup backup. Consumes the
+# backup dir on success; entries that reappeared meanwhile are kept
+# and reported instead of being overwritten.
+hn_restore_system_motd() {
+    local dir="$1" entry restored=0 skipped=0
+    while IFS= read -r entry; do
+        case "$entry" in
+            10-uname)
+                if [ -e "$HN_MOTD_DEST/10-uname" ]; then
+                    printf '10-uname exists again; keeping the current one.\n'
+                    skipped=1
+                elif [ -e "$dir/10-uname" ]; then
+                    mkdir -p "$HN_MOTD_DEST"
+                    mv "$dir/10-uname" "$HN_MOTD_DEST/10-uname"
+                    restored=1
+                fi
+                ;;
+            motd)
+                if [ -e "$dir/motd" ]; then
+                    mkdir -p "$(dirname "$HN_MOTD_FILE")"
+                    cp -a "$dir/motd" "$HN_MOTD_FILE"
+                    restored=1
+                fi
+                ;;
+        esac
+    done < "$dir/manifest"
+    if [ "$skipped" -eq 0 ]; then
+        rm -rf "$dir"
+    fi
+    if [ "$restored" -eq 1 ]; then
+        printf 'Restored previous MOTD entries from %s\n' "$dir"
+    fi
+}
+
+# Offer to restore backed-up MOTD entries during uninstall.
+hn_maybe_restore_system_motd() {
+    local dir rc
+    dir="$(hn_latest_motd_cleanup_backup)"
+    [ -n "$dir" ] || return 0
+    rc=0
+    hn_ask_yes "Restore the MOTD entries backed up in $dir?" || rc=$?
+    case "$rc" in
+        0) hn_restore_system_motd "$dir" ;;
+        1) printf 'Keeping MOTD backup in %s\n' "$dir" ;;
+        *)
+            printf 'Note: MOTD backup kept in %s\n' "$dir"
+            printf '(restore it manually or re-run uninstall interactively / with --yes).\n'
+            ;;
+    esac
 }

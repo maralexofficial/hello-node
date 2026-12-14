@@ -71,8 +71,10 @@ sudo bash install.sh
 Then adjust `/etc/hello-node/config` to your server and log in again.
 `bash install.sh --yes` runs non-interactively and consents to
 installing figlet via apt when `HEADER_FONT` is configured but figlet
-is missing; without `--yes` that only happens after an interactive
-prompt, and without a terminal the header falls back to plain text.
+is missing, and to backing up and disabling existing Debian MOTD
+entries (`10-uname`, `/etc/motd`) so only hello-node shows; without
+`--yes` both happen only after an interactive prompt, and without a
+terminal they are skipped and noted.
 
 Update (configuration is preserved; the current config and installed
 files are backed up to `/etc/hello-node/backups/update-YYYYMMDD-HHMMSS/`
@@ -97,7 +99,7 @@ All installer scripts document their flags via `--help`.
 | `/etc/update-motd.d/50-hello-node` | MOTD entry point |
 | `/var/cache/hello-node/status` | Status cache (written by timer) |
 | `/etc/systemd/system/hello-node-collect.*` | Collector service + timer |
-| `/etc/hello-node/backups/` | Timestamped backups made before each update |
+| `/etc/hello-node/backups/` | Timestamped backups (before each update, MOTD cleanup) |
 
 ## Configuration
 
@@ -124,10 +126,13 @@ executed; the collector timer fills the cache so login stays fast.
 
 ```bash
 sudo bash uninstall.sh           # keeps the configuration
+sudo bash uninstall.sh --yes     # also restore backed-up MOTD entries
 sudo bash uninstall.sh --purge   # also removes the configuration
 ```
 
-Uninstall requires the ownership marker and typing `REMOVE`.
+Uninstall requires the ownership marker and typing `REMOVE`. If the
+installer backed up Debian MOTD entries, uninstall offers to restore
+them; `--purge` deletes those backups too.
 
 ## Development
 

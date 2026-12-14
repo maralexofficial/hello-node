@@ -6,7 +6,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Added
+
+- System MOTD cleanup: install/update detect known Debian MOTD
+  leftovers (`/etc/update-motd.d/10-uname`, non-empty `/etc/motd`) and
+  offer to back them up to
+  `/etc/hello-node/backups/motd-cleanup-YYYYMMDD-HHMMSS/` (with a
+  manifest) and disable them so only hello-node shows. `--yes` is
+  consent; without a terminal and without `--yes` nothing is touched
+  and the leftovers are noted. Other entries such as
+  `92-unattended-upgrades` are never touched. Uninstall offers to
+  restore the backed-up entries (`--yes` restores non-interactively);
+  `--purge` deletes the MOTD backups as well.
 
 - Installer aligned to the project template: curl one-liners for
   install and update (the piped script downloads the repo tarball

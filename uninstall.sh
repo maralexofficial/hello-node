@@ -1,20 +1,28 @@
 #!/usr/bin/env bash
 # Uninstall hello-node. Requires the ownership marker and typed confirmation.
-# Usage: sudo bash uninstall.sh [--purge] [--help]
+# Usage: sudo bash uninstall.sh [--yes] [--purge] [--help]
 set -eu
 
 HN_PURGE=0
+HN_YES=0
 
 hn_uninstall_usage() {
     cat <<'EOF'
-Usage: sudo bash uninstall.sh [--purge] [--help]
+Usage: sudo bash uninstall.sh [--yes] [--purge] [--help]
 
 Removes hello-node (MOTD entry, collector, systemd units, program
 files). Refuses to run without the ownership marker and requires
-typing REMOVE to confirm. The configuration and update backups in
-/etc/hello-node/ are kept unless --purge is given.
+typing REMOVE to confirm. If the installer backed up existing Debian
+MOTD entries (10-uname, /etc/motd), uninstall offers to restore them.
+The configuration and backups in /etc/hello-node/ are kept unless
+--purge is given; --purge also deletes the MOTD backups.
 
 Options:
+  --yes, -y   Consent to restoring the backed-up MOTD entries
+              non-interactively (REMOVE must still be typed).
+              Without --yes, restoring happens only after an
+              interactive prompt; without a terminal the backup
+              is kept and noted.
   --purge     Also remove /etc/hello-node/ (configuration and backups).
   --help, -h  Show this help.
 EOF
@@ -23,10 +31,12 @@ EOF
 for arg in "$@"; do
     case "$arg" in
         --purge) HN_PURGE=1 ;;
+        --yes|-y) HN_YES=1 ;;
         --help|-h) hn_uninstall_usage; exit 0 ;;
         *) printf 'Unknown argument: %s\n' "$arg" >&2; hn_uninstall_usage >&2; exit 2 ;;
     esac
 done
+export HN_YES
 
 hn_script_dir="."
 if hn_dir="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"; then
@@ -59,6 +69,10 @@ rm -f "$HN_BIN_DEST/hello-node" "$HN_BIN_DEST/hello-node-collect"
 rm -rf "$HN_LIB_DEST"
 rm -rf "$HN_DEST/var/cache/hello-node"
 rm -f "$HN_MARKER"
+
+if [ "$HN_PURGE" -ne 1 ]; then
+    hn_maybe_restore_system_motd
+fi
 
 if [ "$HN_PURGE" -eq 1 ]; then
     rm -rf "$HN_ETC_DEST"
