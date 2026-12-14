@@ -11,8 +11,8 @@ set -eu
 # script downloads exactly this commit's tarball and verifies its
 # SHA-256 before extracting or running anything. Update both values
 # together when releasing; see docs/releasing.md.
-HELLO_NODE_REF="602a053056bc1510d26af75ee06a4972d7fe5f10"
-HELLO_NODE_TARBALL_SHA256="5eb24ee6c70fbd4405c051658574c6e0c6bb0a438af1010062dc99c62a8b7ce6"
+HELLO_NODE_REF="b797c44e926372aa7d266d78af0eaa078ad59f2f"
+HELLO_NODE_TARBALL_SHA256="6d570142e2a16dff012f31483621d47dc1175051b08f8efc70948ca94088bb2e"
 HN_SELF="install.sh"
 HN_YES=0
 
