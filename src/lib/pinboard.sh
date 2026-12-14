@@ -66,7 +66,11 @@ hn_pinboard_ssh() {
 
     failed="$(hn_failed_logins_since_last "$user" "$epoch")"
     if [ "$failed" = "unknown" ]; then
-        printf '  ? Failed logins unknown (no fresh collector cache)\n'
+        if [ -z "$epoch" ] || [ "$epoch" = "0" ]; then
+            printf '  ? Failed logins unknown (no previous login)\n'
+        else
+            printf '  ? Failed logins unknown (no fresh collector cache)\n'
+        fi
     elif [ "$failed" -gt 0 ] 2>/dev/null; then
         printf '  %s %s failed login(s)\n' "$(hn_symbol warn)" "$failed"
         printf '    since your last login\n'

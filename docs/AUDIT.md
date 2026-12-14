@@ -6,7 +6,7 @@ the code. Analysis only — no code behavior was changed and nothing was
 pushed. Documentation errors found were corrected locally (listed at
 the end).
 
-**Status update (0.3.1, 2026-12-14):** Phase 1 complete. H-02 fixed
+**Status update (0.3.2, 2026-12-14):** Phase 1 complete. H-02 fixed
 in 0.3.0 (identity from TTY owner, last login integrated into the
 pinboard, SSH `PrintLastLog` drop-in with consent). M-02 and M-08
 fixed in 0.3.1: the root collector caches bounded failed-login

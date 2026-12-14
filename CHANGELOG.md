@@ -6,6 +6,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-14
+
+### Fixed
+
+- Pinboard distinguishes "Failed logins unknown (no previous
+  login)" from "(no fresh collector cache)".
+
 ## [0.3.1] - 2026-12-14
 
 ### Fixed
