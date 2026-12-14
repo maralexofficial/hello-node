@@ -35,12 +35,15 @@ The installer:
   non-interactively; without `--yes` and without a terminal, nothing
   is installed and the plain-text fallback is noted instead,
 - generates the cached figlet banner once, so the first login shows it,
-- detects known Debian MOTD leftovers (`/etc/update-motd.d/10-uname`
-  and/or a non-empty `/etc/motd`) and asks whether to back them up and
+- detects known Debian MOTD leftovers (`/etc/update-motd.d/10-uname`,
+  a non-empty `/etc/motd` and/or a non-empty `/etc/motd.static` —
+  pam_motd appends the latter, e.g. the Debian warranty text, to the
+  dynamic MOTD) and asks whether to back them up and
   disable them so only hello-node shows at login. The originals are
   moved/copied to `/etc/hello-node/backups/motd-cleanup-YYYYMMDD-HHMMSS/`
-  with a manifest recording what was cleaned; `/etc/motd` is emptied
-  but kept, and other entries such as `92-unattended-upgrades` are
+  with a manifest recording what was cleaned; `/etc/motd` and
+  `/etc/motd.static` are emptied but kept, and other entries such as
+  `92-unattended-upgrades` are
   never touched. `bash install.sh --yes` consents non-interactively;
   without `--yes` and without a terminal, nothing is touched and the
   leftovers are noted instead.
@@ -76,7 +79,8 @@ sudo bash uninstall.sh --purge   # removes the configuration too
 Uninstall refuses to run without the ownership marker and requires typing
 `REMOVE`. If the installer backed up Debian MOTD entries, uninstall
 asks whether to restore them (`10-uname` back with its original
-permissions, `/etc/motd` content back); `bash uninstall.sh --yes`
+permissions, `/etc/motd` and `/etc/motd.static` content back);
+`bash uninstall.sh --yes`
 restores non-interactively, and without a terminal and without
 `--yes` the backup is kept and noted. Without `--purge`, the
 configuration and backups in `/etc/hello-node/` are kept; `--purge`

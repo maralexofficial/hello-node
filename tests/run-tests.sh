@@ -298,19 +298,22 @@ seed_leftovers() { # seed_leftovers <destdir>
     printf '#!/bin/sh\nexit 0\n' > "$1/etc/update-motd.d/92-unattended-upgrades"
     chmod 755 "$1/etc/update-motd.d/92-unattended-upgrades"
     printf 'Debian standard MOTD\n' > "$1/etc/motd"
+    printf 'Debian warranty text\n' > "$1/etc/motd.static"
 }
 
 # No TTY + no --yes: leftovers noted, nothing touched.
 export DESTDIR="$TMP/root5"
 seed_leftovers "$DESTDIR"
 out="$(bash install.sh 2>/dev/null)"
-case "$out" in *"existing MOTD entries found (10-uname, /etc/motd)"*)
+case "$out" in *"existing MOTD entries found (10-uname, /etc/motd, /etc/motd.static)"*)
     ok "cleanup: leftovers detected and noted" ;;
     *) bad "cleanup: leftovers detected and noted" ;; esac
 check "cleanup: 10-uname untouched without consent" \
     test -e "$DESTDIR/etc/update-motd.d/10-uname"
 check "cleanup: /etc/motd untouched without consent" \
     grep -q 'Debian standard MOTD' "$DESTDIR/etc/motd"
+check "cleanup: motd.static untouched without consent" \
+    grep -q 'Debian warranty text' "$DESTDIR/etc/motd.static"
 
 # --yes: back up + disable, 92-unattended-upgrades untouched.
 out="$(bash install.sh --yes 2>/dev/null)"
@@ -321,6 +324,8 @@ check "cleanup: 10-uname disabled" \
     test ! -e "$DESTDIR/etc/update-motd.d/10-uname"
 check "cleanup: /etc/motd emptied but kept" \
     test -f "$DESTDIR/etc/motd" -a ! -s "$DESTDIR/etc/motd"
+check "cleanup: motd.static emptied but kept" \
+    test -f "$DESTDIR/etc/motd.static" -a ! -s "$DESTDIR/etc/motd.static"
 check "cleanup: 92-unattended-upgrades untouched" \
     test -x "$DESTDIR/etc/update-motd.d/92-unattended-upgrades"
 cleanup_dir="$(find "$DESTDIR/etc/hello-node/backups" -mindepth 1 -maxdepth 1 \
@@ -332,6 +337,10 @@ check "cleanup: backup holds motd content" \
 check "cleanup: manifest records both" \
     grep -qx '10-uname' "$cleanup_dir/manifest"
 check "cleanup: manifest records motd" grep -qx 'motd' "$cleanup_dir/manifest"
+check "cleanup: backup holds motd.static content" \
+    grep -q 'Debian warranty text' "$cleanup_dir/motd.static"
+check "cleanup: manifest records motd.static" \
+    grep -qx 'motd.static' "$cleanup_dir/manifest"
 
 # Leftovers reappear: update --yes cleans them again (second backup).
 printf '#!/bin/sh\nuname -a\n' > "$DESTDIR/etc/update-motd.d/10-uname"
@@ -360,6 +369,8 @@ check "restore: 10-uname back and executable" \
     test -x "$DESTDIR/etc/update-motd.d/10-uname"
 check "restore: /etc/motd content back" \
     grep -q 'Debian standard MOTD' "$DESTDIR/etc/motd"
+check "restore: motd.static content back" \
+    grep -q 'Debian warranty text' "$DESTDIR/etc/motd.static"
 check "restore: 92-unattended-upgrades still untouched" \
     test -x "$DESTDIR/etc/update-motd.d/92-unattended-upgrades"
 check "restore: backup consumed" \
@@ -375,7 +386,7 @@ HELLO_NODE_TTY="$TMP/tty-yes" bash install.sh >/dev/null 2>&1
 check "cleanup: interactive yes cleans" \
     test ! -e "$DESTDIR/etc/update-motd.d/10-uname"
 check "cleanup: prompt lists what was found" \
-    grep -q 'Found existing MOTD entries (10-uname, /etc/motd)' "$TMP/tty-yes"
+    grep -q 'Found existing MOTD entries (10-uname, /etc/motd, /etc/motd.static)' "$TMP/tty-yes"
 unset DESTDIR
 
 # Interactive consent: no keeps everything.
@@ -401,6 +412,8 @@ check "restore: interactive yes restores 10-uname" \
     test -x "$DESTDIR/etc/update-motd.d/10-uname"
 check "restore: interactive yes restores motd" \
     grep -q 'Debian standard MOTD' "$DESTDIR/etc/motd"
+check "restore: interactive yes restores motd.static" \
+    grep -q 'Debian warranty text' "$DESTDIR/etc/motd.static"
 unset DESTDIR
 
 # --purge deletes MOTD backups too, restores nothing.
@@ -412,6 +425,8 @@ check "purge: /etc/hello-node incl. MOTD backups removed" \
     test ! -e "$DESTDIR/etc/hello-node"
 check "purge: 10-uname not restored" \
     test ! -e "$DESTDIR/etc/update-motd.d/10-uname"
+check "purge: motd.static not restored" \
+    test ! -s "$DESTDIR/etc/motd.static"
 unset DESTDIR
 
 # Only /etc/motd present: detection and manifest name only that.
@@ -428,6 +443,28 @@ if grep -qx '10-uname' "$cleanup_dir/manifest"; then
 else
     ok "cleanup: motd-only manifest has no 10-uname"
 fi
+unset DESTDIR
+
+
+# Only /etc/motd.static present: detection, cleanup, restore.
+export DESTDIR="$TMP/root12"
+mkdir -p "$DESTDIR/etc"
+printf 'Only static here\n' > "$DESTDIR/etc/motd.static"
+out="$(bash install.sh --yes 2>/dev/null)"
+case "$out" in *"backed up to "*"motd-cleanup-"*)
+    ok "cleanup: motd.static-only backup printed" ;;
+    *) bad "cleanup: motd.static-only backup printed" ;; esac
+check "cleanup: motd.static-only emptied but kept" \
+    test -f "$DESTDIR/etc/motd.static" -a ! -s "$DESTDIR/etc/motd.static"
+cleanup_dir="$(find "$DESTDIR/etc/hello-node/backups" -mindepth 1 -maxdepth 1 \
+    -type d -name 'motd-cleanup-*' | head -n 1)"
+check "cleanup: motd.static-only manifest" \
+    grep -qx 'motd.static' "$cleanup_dir/manifest"
+check "cleanup: motd.static-only backup content" \
+    grep -q 'Only static here' "$cleanup_dir/motd.static"
+printf 'REMOVE\n' | bash uninstall.sh --yes >/dev/null 2>&1
+check "restore: motd.static-only content back" \
+    grep -q 'Only static here' "$DESTDIR/etc/motd.static"
 unset DESTDIR
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"

@@ -6,6 +6,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-14
+
+### Fixed
+
+- System MOTD cleanup also covers a non-empty `/etc/motd.static`
+  (pam_motd appends it, e.g. the Debian warranty text, to the dynamic
+  MOTD): install/update detect it, back it up into the same
+  timestamped `motd-cleanup-*` directory with a manifest entry, and
+  empty it; uninstall restore brings its content back.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

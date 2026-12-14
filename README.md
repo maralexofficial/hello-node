@@ -72,7 +72,8 @@ Then adjust `/etc/hello-node/config` to your server and log in again.
 `bash install.sh --yes` runs non-interactively and consents to
 installing figlet via apt when `HEADER_FONT` is configured but figlet
 is missing, and to backing up and disabling existing Debian MOTD
-entries (`10-uname`, `/etc/motd`) so only hello-node shows; without
+entries (`10-uname`, `/etc/motd`, `/etc/motd.static`) so only
+hello-node shows; without
 `--yes` both happen only after an interactive prompt, and without a
 terminal they are skipped and noted.
 

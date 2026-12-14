@@ -13,6 +13,7 @@ HN_SYSTEMD_DEST="$HN_DEST/etc/systemd/system"
 HN_MARKER="$HN_ETC_DEST/.hello-node-owned"
 HN_BACKUP_ROOT="$HN_ETC_DEST/backups"
 HN_MOTD_FILE="$HN_DEST/etc/motd"
+HN_MOTD_STATIC_FILE="$HN_DEST/etc/motd.static"
 # Set to 1 by --yes: consent to apt installs and MOTD cleanup/restore.
 HN_YES="${HN_YES:-0}"
 # Prompt device; overridable for tests, /dev/tty on real systems.
@@ -169,8 +170,9 @@ hn_ask_yes() {
     esac
 }
 
-# Detect known Debian MOTD leftovers: 10-uname and/or a non-empty
-# /etc/motd. Prints a comma-separated list of what was found (empty
+# Detect known Debian MOTD leftovers: 10-uname, a non-empty
+# /etc/motd and/or a non-empty /etc/motd.static (pam_motd appends the
+# latter, e.g. the Debian warranty text, to the dynamic MOTD). Prints a comma-separated list of what was found (empty
 # when clean). Other entries (e.g. 92-unattended-upgrades) are never
 # touched.
 hn_motd_leftovers() {
@@ -182,12 +184,16 @@ hn_motd_leftovers() {
         [ -n "$found" ] && found="$found, "
         found="${found}/etc/motd"
     fi
+    if [ -s "$HN_MOTD_STATIC_FILE" ]; then
+        [ -n "$found" ] && found="$found, "
+        found="${found}/etc/motd.static"
+    fi
     printf '%s' "$found"
 }
 
 # Back up the leftovers and disable them so only hello-node shows.
 # 10-uname is moved into the backup (permissions preserved), /etc/motd
-# is copied and then truncated (the file itself stays). A manifest in
+# and /etc/motd.static are copied and then truncated (files stay). A manifest in
 # the backup dir records what was cleaned so uninstall can restore it.
 hn_cleanup_system_motd() {
     local stamp dir
@@ -204,6 +210,11 @@ hn_cleanup_system_motd() {
         cp -a "$HN_MOTD_FILE" "$dir/motd"
         : > "$HN_MOTD_FILE"
         printf 'motd\n' >> "$dir/manifest"
+    fi
+    if [ -s "$HN_MOTD_STATIC_FILE" ]; then
+        cp -a "$HN_MOTD_STATIC_FILE" "$dir/motd.static"
+        : > "$HN_MOTD_STATIC_FILE"
+        printf 'motd.static\n' >> "$dir/manifest"
     fi
     printf 'Existing MOTD entries backed up to %s and disabled.\n' "$dir"
 }
@@ -255,6 +266,13 @@ hn_restore_system_motd() {
                 if [ -e "$dir/motd" ]; then
                     mkdir -p "$(dirname "$HN_MOTD_FILE")"
                     cp -a "$dir/motd" "$HN_MOTD_FILE"
+                    restored=1
+                fi
+                ;;
+            motd.static)
+                if [ -e "$dir/motd.static" ]; then
+                    mkdir -p "$(dirname "$HN_MOTD_STATIC_FILE")"
+                    cp -a "$dir/motd.static" "$HN_MOTD_STATIC_FILE"
                     restored=1
                 fi
                 ;;

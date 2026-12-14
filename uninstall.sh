@@ -13,7 +13,8 @@ Usage: sudo bash uninstall.sh [--yes] [--purge] [--help]
 Removes hello-node (MOTD entry, collector, systemd units, program
 files). Refuses to run without the ownership marker and requires
 typing REMOVE to confirm. If the installer backed up existing Debian
-MOTD entries (10-uname, /etc/motd), uninstall offers to restore them.
+MOTD entries (10-uname, /etc/motd, /etc/motd.static), uninstall
+offers to restore them.
 The configuration and backups in /etc/hello-node/ are kept unless
 --purge is given; --purge also deletes the MOTD backups.
 

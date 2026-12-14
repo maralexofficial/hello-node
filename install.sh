@@ -21,7 +21,8 @@ Options:
   --yes, -y   Non-interactive consent: install figlet via apt when
               HEADER_FONT is configured but figlet is missing, and
               back up + disable existing Debian MOTD entries
-              (10-uname, /etc/motd) so only hello-node shows.
+              (10-uname, /etc/motd, /etc/motd.static) so only
+              hello-node shows.
               Without --yes, both happen only after an interactive
               prompt; without a terminal they are skipped and noted.
   --help, -h  Show this help.
