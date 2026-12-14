@@ -58,7 +58,9 @@ hn_require_valid_marker() {
 # HN_BACKUP_KEEP. Symlinked dirs are never followed or removed.
 hn_prune_backups() {
     local prefix="$1" dir count=0 total=0
-    [ -d "$HN_BACKUP_ROOT" ] && [ ! -L "$HN_BACKUP_ROOT" ] || return 0
+    if [ ! -d "$HN_BACKUP_ROOT" ] || [ -L "$HN_BACKUP_ROOT" ]; then
+        return 0
+    fi
     for dir in "$HN_BACKUP_ROOT/$prefix"-*; do
         [ -d "$dir" ] && [ ! -L "$dir" ] && total=$((total + 1))
     done

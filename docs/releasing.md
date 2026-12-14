@@ -40,5 +40,27 @@ with a long-lived token, and never move a published tag.
    steps 4–5 with the tag's archive checksum. Never move a published
    tag.
 
-CI (when available) validates syntax, ShellCheck, tests and required
-files. A green CI run is not a security certification.
+CI validates syntax, ShellCheck, tests and required files. A green
+CI run is not a security certification.
+
+## GitHub workflows
+
+The workflow files live in `.github/workflows/`:
+
+- `ci.yml` — push to `main` and same-repository pull requests:
+  test suites (`bash tests/run-tests.sh`,
+  `bash tests/bootstrap-tests.sh`), ShellCheck and code guard.
+  Fork pull requests never run on the self-hosted runner.
+- `ci-guard.yml` — code guard only, same triggers and fork rule.
+- `release.yml` — tag push `vX.Y.Z` only: verifies the tag
+  matches `VERSION`, runs tests/ShellCheck/guard, builds
+  `hello-node-X.Y.Z.tar.gz` plus `SHA256SUMS`, and creates the
+  GitHub Release with notes from the matching `CHANGELOG.md`
+  section. It deploys nothing.
+
+All workflows run on the self-hosted runner
+(`runs-on: [self-hosted, linux, mx-runner]`); each file notes how
+to switch back to GitHub-hosted runners. The maintainer uploads
+workflow files manually (the automation app cannot write
+`.github/workflows/`), then tags the release commit `vX.Y.Z` to
+trigger `release.yml`.

@@ -6,6 +6,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-14
+
+### Fixed
+
+- ShellCheck SC2015 in `scripts/install-common.sh`: the backup
+  pruning guard used `A && B || return 0`; rewritten as an
+  explicit `if` with identical behavior so CI ShellCheck is
+  clean. One-liner pin bumped to this release tree (the
+  repository is public again, so the pinned archive download
+  and checksum verification work unauthenticated).
+
 ## [0.4.3] - 2026-12-14
 
 ### Fixed
