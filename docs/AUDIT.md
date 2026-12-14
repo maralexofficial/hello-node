@@ -6,12 +6,14 @@ the code. Analysis only — no code behavior was changed and nothing was
 pushed. Documentation errors found were corrected locally (listed at
 the end).
 
-**Status update (0.3.0, 2026-12-14):** H-02 fixed (identity from TTY
-owner, last login integrated into the pinboard, SSH `PrintLastLog`
-drop-in with consent). M-02 partially fixed: correct user, broader
-failure patterns, honest "unknown" without journal access; counting
-still happens in the renderer, not the collector (M-08 remains).
-All other findings remain open.
+**Status update (0.3.1, 2026-12-14):** Phase 1 complete. H-02 fixed
+in 0.3.0 (identity from TTY owner, last login integrated into the
+pinboard, SSH `PrintLastLog` drop-in with consent). M-02 and M-08
+fixed in 0.3.1: the root collector caches bounded failed-login
+events, failed services, and backup age; the renderer only reads
+the cache and shows "unknown" for missing/stale cache. Remaining:
+H-01, H-03, M-01, M-03–M-07, M-09–M-11, L-01–L-08 (2 High,
+9 Medium, 8 Low).
 
 ## Summary
 

@@ -13,7 +13,7 @@ coreutils/util-linux specifics are assumed (e.g. `date -d`,
 | Component | Responsibility |
 | --- | --- |
 | `src/hello-node` | Renderer: loads config/cache, assembles the two columns, starts the menu on a real TTY |
-| `src/hello-node-collect` | Collector: expensive checks (updates, reboot, Docker, certificates) into the status cache |
+| `src/hello-node-collect` | Collector: expensive/privileged checks (updates, reboot, Docker, certificates, failed services, backup age, failed-login events) into the status cache |
 | `src/lib/config.sh` | Defaults + config parser (data only, whitelist) |
 | `src/lib/colors.sh` | Colors, `NO_COLOR`, threshold status |
 | `src/lib/layout.sh` | Two-column layout, single-column fallback |
@@ -30,15 +30,27 @@ coreutils/util-linux specifics are assumed (e.g. `date -d`,
 
 ## Data flow
 
-1. The systemd timer runs `hello-node-collect`, which writes
+1. The systemd timer runs `hello-node-collect` as root, which writes
    `/var/cache/hello-node/status` atomically (temp file + rename).
+   Expensive or privileged checks live here: updates, reboot flag,
+   Docker, certificates, failed systemd services, newest backup
+   timestamp (recursive `find` over `BACKUP_PATH`), and failed SSH
+   logins. For the latter the collector caches bounded events
+   (`epoch:user`, last 30 days, max 1000) plus a status flag, because
+   only root can reliably read the ssh journal.
 2. At login, `/etc/update-motd.d/50-hello-node` runs the renderer.
-3. The renderer reads config + cache, collects live values
-   (uptime, load, memory, disk, sessions, failed services, last login,
-   failed-login count from the journal, backup age) and prints left column and
-   pinboard side by side — or stacked when the terminal is narrower than
-   `LAYOUT_MIN_WIDTH`.
-4. On a real TTY (and only for `MENU_USER` when set), the menu is offered
+3. The renderer reads config + cache and collects only cheap live
+   values (uptime, load, memory, disk, sessions, previous login from
+   wtmp). It never runs `journalctl`, `systemctl`, or `find`; the
+   failed-login count "since last login" is computed from the cached
+   events. If the cache is missing, stale (older than 2 hours), or
+   the collector could not read the journal, the pinboard shows
+   "Failed logins unknown" instead of a false zero. Trade-off:
+   failures since the previous login appear at the next collector
+   run (timer ~20 minutes), not instantly.
+4. The renderer prints left column and pinboard side by side — or
+   stacked when the terminal is narrower than `LAYOUT_MIN_WIDTH`.
+5. On a real TTY (and only for `MENU_USER` when set), the menu is offered
    with `MENU_TIMEOUT` seconds to answer.
 
 ## Design rules

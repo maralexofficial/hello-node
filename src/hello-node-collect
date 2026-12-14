@@ -69,6 +69,66 @@ hn_collect_certs() {
     done
 }
 
+# Failed SSH logins: the collector runs as root and can read the
+# journal, the login user usually cannot. Cache bounded events
+# (epoch:user, last 30 days, max 1000) so the renderer can count
+# "since last login" from cache without journal access at login.
+hn_collect_failed_logins() {
+    CACHE_FAILED_LOGINS_STATUS="unknown"
+    CACHE_FAILED_LOGINS_EVENTS=""
+    command -v journalctl >/dev/null 2>&1 || return 0
+    local out rc
+    out="$(journalctl -u ssh -u sshd --since "-30 days" \
+        -o short-unix --no-pager -q 2>/dev/null)"
+    rc=$?
+    [ "$rc" -eq 0 ] || return 0
+    CACHE_FAILED_LOGINS_EVENTS="$(printf '%s\n' "$out" | awk '
+        {
+            epoch = $1
+            if (epoch !~ /^[0-9]+(\.[0-9]+)?$/) next
+            sub(/\..*/, "", epoch)
+            user = ""
+            for (i = 1; i <= NF; i++) {
+                if ($(i-1) == "Failed" && ($i == "password" || $i == "publickey") && $(i+1) == "for") {
+                    user = ($(i+2) == "invalid" && $(i+3) == "user") ? $(i+4) : $(i+2)
+                } else if ($i == "Invalid" && $(i+1) == "user") {
+                    user = $(i+2)
+                }
+            }
+            if (user ~ /^[A-Za-z0-9._-]+$/)
+                print epoch ":" user
+        }' | tail -n 1000 | paste -sd, -)"
+    CACHE_FAILED_LOGINS_STATUS="ok"
+}
+
+hn_collect_failed_services() {
+    CACHE_FAILED_SERVICES_STATUS="unknown"
+    CACHE_FAILED_SERVICES=""
+    command -v systemctl >/dev/null 2>&1 || return 0
+    local out rc
+    out="$(systemctl --failed --no-legend --plain 2>/dev/null)"
+    rc=$?
+    [ "$rc" -eq 0 ] || return 0
+    CACHE_FAILED_SERVICES="$(printf '%s\n' "$out" | awk 'NF {print $1}' | paste -sd' ' -)"
+    CACHE_FAILED_SERVICES_STATUS="ok"
+}
+
+# Newest file under BACKUP_PATH (recursive find is collector work,
+# never login work).
+hn_collect_backup() {
+    CACHE_BACKUP_NEWEST_EPOCH=""
+    [ -n "$BACKUP_PATH" ] && [ -e "$BACKUP_PATH" ] || return 0
+    local newest
+    if [ -d "$BACKUP_PATH" ]; then
+        newest="$(find "$BACKUP_PATH" -type f -printf '%T@\n' 2>/dev/null | \
+            sort -nr | head -n 1)"
+    else
+        newest="$(stat -c %Y "$BACKUP_PATH" 2>/dev/null)"
+    fi
+    CACHE_BACKUP_NEWEST_EPOCH="${newest%.*}"
+    case "$CACHE_BACKUP_NEWEST_EPOCH" in *[!0-9]*) CACHE_BACKUP_NEWEST_EPOCH="" ;; esac
+}
+
 hn_write_cache() {
     local dir tmp
     dir="$(dirname "$HN_CACHE_FILE")"
@@ -84,6 +144,12 @@ hn_write_cache() {
         printf 'CACHE_DOCKER_UNHEALTHY=%s\n' "$CACHE_DOCKER_UNHEALTHY"
         printf 'CACHE_CERT_MIN_DAYS=%s\n' "$CACHE_CERT_MIN_DAYS"
         printf 'CACHE_CERT_NAME=%s\n' "$CACHE_CERT_NAME"
+        printf 'CACHE_COLLECTED_EPOCH=%s\n' "$(date +%s)"
+        printf 'CACHE_FAILED_LOGINS_STATUS=%s\n' "$CACHE_FAILED_LOGINS_STATUS"
+        printf 'CACHE_FAILED_LOGINS_EVENTS=%s\n' "$CACHE_FAILED_LOGINS_EVENTS"
+        printf 'CACHE_FAILED_SERVICES_STATUS=%s\n' "$CACHE_FAILED_SERVICES_STATUS"
+        printf 'CACHE_FAILED_SERVICES=%s\n' "$CACHE_FAILED_SERVICES"
+        printf 'CACHE_BACKUP_NEWEST_EPOCH=%s\n' "$CACHE_BACKUP_NEWEST_EPOCH"
     } > "$tmp"
     chmod 644 "$tmp"
     mv "$tmp" "$HN_CACHE_FILE"
@@ -93,9 +159,15 @@ hn_load_config
 CACHE_UPDATES_TOTAL=0 CACHE_UPDATES_SECURITY=0 CACHE_REBOOT_REQUIRED="no"
 CACHE_DOCKER_RUNNING="" CACHE_DOCKER_TOTAL="" CACHE_DOCKER_UNHEALTHY=""
 CACHE_CERT_MIN_DAYS="" CACHE_CERT_NAME=""
+CACHE_FAILED_LOGINS_STATUS="" CACHE_FAILED_LOGINS_EVENTS=""
+CACHE_FAILED_SERVICES_STATUS="" CACHE_FAILED_SERVICES=""
+CACHE_BACKUP_NEWEST_EPOCH=""
 hn_collect_updates
 hn_collect_reboot
 hn_collect_docker
 hn_collect_certs
+hn_collect_failed_logins
+hn_collect_failed_services
+hn_collect_backup
 hn_banner_refresh
 hn_write_cache

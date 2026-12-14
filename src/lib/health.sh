@@ -52,13 +52,12 @@ hn_failed_services_line() {
         printf '  %s No failed services\n' "$(hn_symbol ok)"
         return 0
     fi
-    command -v systemctl >/dev/null 2>&1 || return 0
-    local failed count
-    failed="$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}')"
-    count="$(printf '%s' "$failed" | grep -c . || true)"
-    if [ "$count" -gt 0 ]; then
+    # From collector cache only; systemctl never runs at login.
+    [ "${CACHE_FAILED_SERVICES_STATUS:-}" = "ok" ] || return 0
+    hn_cache_fresh || return 0
+    if [ -n "${CACHE_FAILED_SERVICES:-}" ]; then
         printf '  %s Failed services: %s\n' "$(hn_symbol crit)" \
-            "$(printf '%s' "$failed" | tr '\n' ' ')"
+            "${CACHE_FAILED_SERVICES:-}"
     else
         printf '  %s No failed services\n' "$(hn_symbol ok)"
     fi

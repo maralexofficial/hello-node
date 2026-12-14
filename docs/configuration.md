@@ -79,7 +79,9 @@ uid) — never from the `USER` environment variable, which is unset or
 `root` under pam_motd and spoofable. The previous login (the current
 session is skipped) is read from wtmp via `last`; with no earlier entry
 the pinboard shows "first login". Failed SSH logins since then are
-counted from the systemd journal for that user; when the journal is
-not readable the pinboard honestly shows "unknown" instead of a false
-"No failed logins". If the pinboard is disabled, the last login moves
+counted from collector-cached journal events for that user (the
+collector runs as root every ~20 minutes; failures appear at the
+next collector run). When the cache is missing/stale or the journal
+was not readable, the pinboard honestly shows "unknown" instead of a
+false "No failed logins". If the pinboard is disabled, the last login moves
 to the left column.

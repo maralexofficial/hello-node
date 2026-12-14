@@ -28,10 +28,13 @@
   (atomic temp-file rename) and runs with `Nice=10` / idle I/O
   scheduling. The unit currently has no additional systemd sandboxing
   options (see docs/AUDIT.md).
-- **Failed-login counting** reads the systemd journal (ssh/sshd units)
-  for the derived login user since the previous login; it never
-  modifies logs. When the journal is not readable it shows "unknown"
-  instead of claiming no failed logins.
+- **Failed-login counting** happens in the root collector, which
+  reads the systemd journal (ssh/sshd units, last 30 days) and caches
+  bounded `epoch:user` events (max 1000) in the status cache; it
+  never modifies logs. The renderer only counts cached events for
+  the derived login user since the previous login — no journal access
+  at login. When the cache is missing/stale or the journal was not
+  readable, it shows "unknown" instead of claiming no failed logins.
 - **SSH drop-in.** Disabling SSH's own last-login line happens only
   with consent (`--yes` or interactive prompt), only into
   `/etc/ssh/sshd_config.d/60-hello-node.conf`, never overwriting a

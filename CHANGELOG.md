@@ -6,6 +6,21 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-14
+
+### Fixed
+
+- Login stays fast (audit M-08) and failed-login counting is honest
+  (audit M-02): the root collector now caches bounded failed-SSH-login
+  events (`epoch:user`, last 30 days, max 1000, password/publickey/
+  invalid-user patterns), failed systemd services, and the newest
+  backup timestamp. The renderer only reads the cache — no
+  `journalctl`, `systemctl`, or recursive `find` at login. When the
+  cache is missing, stale (older than 2 hours), or the collector
+  could not read the journal, the pinboard shows "Failed logins
+  unknown" instead of a false "No failed logins". Events after the
+  previous login appear at the next collector run (timer ~20 min).
+
 ## [0.3.0] - 2026-12-14
 
 ### Added

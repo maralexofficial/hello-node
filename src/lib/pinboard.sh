@@ -10,8 +10,10 @@ hn_pinboard_title() {
 # --- SSH security at a glance ---------------------------------------------
 
 # Prints the failed-login count for the login user since the previous
-# login, or "unknown" when it cannot be determined honestly (no
-# journal access, no previous login, no journalctl). Never a false 0.
+# login, computed from collector-cached events (epoch:user). The
+# renderer never touches the journal: login stays fast and needs no
+# journal permission. "unknown" when the cache is missing, stale, or
+# the collector could not read the journal. Never a false 0.
 hn_failed_logins_since_last() {
     if [ "$HN_DEMO" = "1" ]; then
         printf '4'
@@ -22,21 +24,25 @@ hn_failed_logins_since_last() {
         printf 'unknown'
         return 0
     fi
-    if ! command -v journalctl >/dev/null 2>&1; then
+    if [ "${CACHE_FAILED_LOGINS_STATUS:-}" != "ok" ] || ! hn_cache_fresh; then
         printf 'unknown'
         return 0
     fi
-    local since out rc
-    since="$(date -d "@$epoch" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)"
-    [ -n "$since" ] || { printf 'unknown'; return 0; }
-    out="$(journalctl -u ssh -u sshd --since "$since" --no-pager -q 2>/dev/null)"
-    rc=$?
-    if [ "$rc" -ne 0 ]; then
-        printf 'unknown'
-        return 0
-    fi
-    printf '%s' "$(printf '%s\n' "$out" | grep -Ec \
-        "Failed (password|publickey) for (invalid user )?$user( |$)|Invalid user $user( |$)" || true)"
+    local count=0 event ev_epoch ev_user old_ifs
+    old_ifs="$IFS"
+    IFS=','
+    # shellcheck disable=SC2086  # deliberate comma splitting of cache data
+    set -- ${CACHE_FAILED_LOGINS_EVENTS:-}
+    IFS="$old_ifs"
+    for event in "$@"; do
+        ev_epoch="${event%%:*}"
+        ev_user="${event#*:}"
+        case "$ev_epoch" in ''|*[!0-9]*) continue ;; esac
+        if [ "$ev_user" = "$user" ] && [ "$ev_epoch" -gt "$epoch" ]; then
+            count=$((count + 1))
+        fi
+    done
+    printf '%s' "$count"
 }
 
 hn_pinboard_ssh() {
@@ -60,7 +66,7 @@ hn_pinboard_ssh() {
 
     failed="$(hn_failed_logins_since_last "$user" "$epoch")"
     if [ "$failed" = "unknown" ]; then
-        printf '  ? Failed logins unknown (no journal access)\n'
+        printf '  ? Failed logins unknown (no fresh collector cache)\n'
     elif [ "$failed" -gt 0 ] 2>/dev/null; then
         printf '  %s %s failed login(s)\n' "$(hn_symbol warn)" "$failed"
         printf '    since your last login\n'
@@ -121,17 +127,11 @@ hn_backup_age_days() {
         printf '2'
         return 0
     fi
-    [ -n "$BACKUP_PATH" ] && [ -e "$BACKUP_PATH" ] || return 1
-    local newest now
-    if [ -d "$BACKUP_PATH" ]; then
-        newest="$(find "$BACKUP_PATH" -type f -printf '%T@\n' 2>/dev/null | \
-            sort -nr | head -n 1)"
-    else
-        newest="$(stat -c %Y "$BACKUP_PATH" 2>/dev/null)"
-    fi
-    [ -n "$newest" ] || return 1
+    [ -n "$BACKUP_PATH" ] || return 1
+    case "${CACHE_BACKUP_NEWEST_EPOCH:-}" in ''|*[!0-9]*) return 1 ;; esac
+    local now
     now="$(date +%s)"
-    printf '%s' $(( (now - ${newest%.*}) / 86400 ))
+    printf '%s' $(( (now - CACHE_BACKUP_NEWEST_EPOCH) / 86400 ))
 }
 
 hn_pinboard_backup() {

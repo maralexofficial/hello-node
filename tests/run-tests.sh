@@ -91,6 +91,10 @@ HELLO_NODE_CONFIG="$TMP/none" HELLO_NODE_CACHE="$TMP/status" \
 check "collector writes cache" test -s "$TMP/status"
 check "cache has collected-at" grep -q '^CACHE_COLLECTED_AT=' "$TMP/status"
 
+# Collector cache tests (M-02/M-08) live in their own file.
+# shellcheck source=tests/collector-tests.sh
+. tests/collector-tests.sh
+
 # --- Figlet banner (fake figlet in PATH) --------------------------------------
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/figlet" <<FAKEEOF
@@ -538,35 +542,26 @@ if (
 ); then ok "last login: local login without host parsed"
 else bad "last login: local login without host parsed"; fi
 
-# --- Failed logins: honest unknown, correct user filtering ---------------------
-cat > "$TMP/idbin/journalctl" <<'FAKEEOF'
-#!/usr/bin/env bash
-printf '%s\n' \
-  "sshd[1]: Failed password for alex from 203.0.113.9 port 22 ssh2" \
-  "sshd[1]: Failed publickey for invalid user alex from 203.0.113.9 port 22 ssh2" \
-  "sshd[1]: Failed password for bob from 203.0.113.9 port 22 ssh2" \
-  "sshd[1]: Accepted publickey for alex from 203.0.113.5 port 22 ssh2"
-FAKEEOF
-chmod +x "$TMP/idbin/journalctl"
+# --- Failed logins: honest unknown, correct user filtering (from cache) -------
 epoch="$(date -d '2026-12-13 09:12:34' +%s)"
 if (
-    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/identity.sh
-    . src/lib/pinboard.sh
+    . src/lib/config.sh; . src/lib/cache.sh; . src/lib/colors.sh
+    . src/lib/identity.sh; . src/lib/pinboard.sh
     HN_DEMO=0
-    [ "$(PATH="$TMP/idbin:$PATH" hn_failed_logins_since_last alex "$epoch")" = "2" ]
+    CACHE_FAILED_LOGINS_STATUS="ok"
+    CACHE_COLLECTED_EPOCH="$(date +%s)"
+    CACHE_FAILED_LOGINS_EVENTS="$((epoch+10)):alex,$((epoch+20)):alex,$((epoch+30)):bob,$((epoch-10)):alex"
+    [ "$(hn_failed_logins_since_last alex "$epoch")" = "2" ]
 ); then ok "failed logins: counted for derived user only"
 else bad "failed logins: counted for derived user only"; fi
 
-cat > "$TMP/idbin/journalctl" <<'FAKEEOF'
-#!/usr/bin/env bash
-exit 1
-FAKEEOF
-chmod +x "$TMP/idbin/journalctl"
 if (
-    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/identity.sh
-    . src/lib/pinboard.sh
+    . src/lib/config.sh; . src/lib/cache.sh; . src/lib/colors.sh
+    . src/lib/identity.sh; . src/lib/pinboard.sh
     HN_DEMO=0
-    [ "$(PATH="$TMP/idbin:$PATH" hn_failed_logins_since_last alex "$epoch")" = "unknown" ] &&
+    CACHE_FAILED_LOGINS_STATUS="unknown"
+    CACHE_COLLECTED_EPOCH="$(date +%s)"
+    [ "$(hn_failed_logins_since_last alex "$epoch")" = "unknown" ] &&
     [ "$(hn_failed_logins_since_last alex '')" = "unknown" ] &&
     [ "$(hn_failed_logins_since_last '' "$epoch")" = "unknown" ]
 ); then ok "failed logins: unknown instead of false zero"
