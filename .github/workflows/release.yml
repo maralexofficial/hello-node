@@ -1,0 +1,91 @@
+# Release: builds the release artifact from a version tag.
+#
+# Trigger is a tag push only (vX.Y.Z). The maintainer creates the
+# tag manually after explicit approval; this workflow never
+# deploys anywhere and never moves a tag. See docs/releasing.md.
+#
+# Runs on the self-hosted mx-runner (node2). To switch back to
+# GitHub-hosted runners, replace the "runs-on" line below with:
+# runs-on: ubuntu-latest
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: [self-hosted, linux, mx-runner]
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Check out tag
+        uses: actions/checkout@v4
+
+      - name: Verify tag matches VERSION
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(cat VERSION)"
+          if [ "$tag" != "$version" ]; then
+            echo "Tag v$tag does not match VERSION file ($version)." >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Run test suites
+        run: |
+          bash tests/run-tests.sh
+          bash tests/bootstrap-tests.sh
+
+      - name: ShellCheck
+        run: |
+          shellcheck -x install.sh update.sh uninstall.sh \
+            scripts/install-common.sh scripts/install-motd.sh \
+            src/hello-node src/hello-node-collect src/lib/*.sh \
+            tests/run-tests.sh tests/bootstrap-tests.sh \
+            tests/collector-tests.sh tests/hardening-tests.sh \
+            tests/installer-tests.sh tests/correctness-tests.sh \
+            tests/fixture-tests.sh
+
+      - name: Code guard
+        run: python3 scripts/guard.py .
+
+      - name: Build release artifact
+        run: |
+          mkdir -p dist "dist/hello-node-$VERSION"
+          git archive --format=tar HEAD | tar -x -C "dist/hello-node-$VERSION"
+          rm -rf "dist/hello-node-$VERSION/screenshots" \
+                 "dist/hello-node-$VERSION/.github"
+          tar -czf "dist/hello-node-$VERSION.tar.gz" \
+            -C dist "hello-node-$VERSION"
+          cd dist
+          sha256sum "hello-node-$VERSION.tar.gz" > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Extract release notes from CHANGELOG
+        run: |
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > dist/release-notes.md
+          if [ ! -s dist/release-notes.md ]; then
+            echo "No CHANGELOG section for $VERSION." >&2
+            exit 1
+          fi
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" \
+            "dist/hello-node-$VERSION.tar.gz" \
+            dist/SHA256SUMS \
+            --title "hello-node v$VERSION" \
+            --notes-file dist/release-notes.md

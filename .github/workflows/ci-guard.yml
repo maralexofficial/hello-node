@@ -1,0 +1,38 @@
+# Code guard only: file sizes, god-file signals, duplicate blocks.
+# Fast structural check, separate from the full CI workflow.
+#
+# Runs on the self-hosted mx-runner (node2). To switch back to
+# GitHub-hosted runners, replace the "runs-on" line below with:
+# runs-on: ubuntu-latest
+#
+# Fork safety: like ci.yml, fork pull requests never execute on
+# the self-hosted runner (same-repo PRs and pushes only).
+name: CI Guard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Code guard
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, mx-runner]
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Run code guard
+        run: python3 scripts/guard.py .

@@ -1,0 +1,55 @@
+# CI: tests, ShellCheck and code guard.
+#
+# Runs on the self-hosted mx-runner (node2) because GitHub-hosted
+# minutes are exhausted. To switch back to GitHub-hosted runners,
+# replace every "runs-on" line below with: runs-on: ubuntu-latest
+#
+# Fork safety: pull requests from forks must never execute on the
+# self-hosted runner. The job condition below only allows push
+# events and pull requests whose head branch lives in this
+# repository. Fork PRs are skipped (maintainer can test them
+# locally or on GitHub-hosted runners instead).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests, ShellCheck, guard
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, mx-runner]
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Run test suites
+        run: |
+          bash tests/run-tests.sh
+          bash tests/bootstrap-tests.sh
+
+      - name: ShellCheck
+        run: |
+          shellcheck -x install.sh update.sh uninstall.sh \
+            scripts/install-common.sh scripts/install-motd.sh \
+            src/hello-node src/hello-node-collect src/lib/*.sh \
+            tests/run-tests.sh tests/bootstrap-tests.sh \
+            tests/collector-tests.sh tests/hardening-tests.sh \
+            tests/installer-tests.sh tests/correctness-tests.sh \
+            tests/fixture-tests.sh
+
+      - name: Code guard
+        run: python3 scripts/guard.py .
