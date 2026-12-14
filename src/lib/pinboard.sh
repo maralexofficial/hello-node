@@ -140,6 +140,9 @@ hn_backup_age_days() {
     case "${CACHE_BACKUP_NEWEST_EPOCH:-}" in ''|*[!0-9]*) return 1 ;; esac
     local now
     now="$(date +%s)"
+    if [ "$CACHE_BACKUP_NEWEST_EPOCH" -gt "$now" ]; then
+        return 1
+    fi
     printf '%s' $(( (now - CACHE_BACKUP_NEWEST_EPOCH) / 86400 ))
 }
 

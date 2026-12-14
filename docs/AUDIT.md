@@ -6,11 +6,15 @@ the code. Analysis only — no code behavior was changed and nothing was
 pushed. Documentation errors found were corrected locally (listed at
 the end).
 
-**Status update (0.4.2, 2026-12-14):** Phase 4 complete: M-01,
+**Status update (0.4.3, 2026-12-14):** Phase 5 complete: M-11
+fixture tests (fake docker/apt, real openssl cert, PTY menu) and
+L-01–L-08 fixed or documented as accepted limits in 0.4.3. All
+audit phases done; remaining verification is the real-login
+screenshot (pam_motd context) and CI once quota/runner allows.
+Phase 4 complete (0.4.2): M-01,
 M-03, M-04, M-09 and M-10 fixed in 0.4.2 (escape stripping, stale
 cache flagging, numeric validation, layout truncation/width,
-root env-override rules). Remaining: M-11, L-01–L-08 (0 High,
-1 Medium, 8 Low). Phase 3 complete (0.4.1): H-03,
+root env-override rules). Remaining after phase 4: M-11, L-01–L-08. Phase 3 complete (0.4.1): H-03,
 M-05, M-06 and M-07 fixed in 0.4.1 (safe root-write paths with
 owner/mode enforcement and atomic writes, explicit installed-file
 modes, backup pruning to the newest 5 per type, collector systemd

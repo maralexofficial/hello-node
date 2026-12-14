@@ -6,6 +6,26 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-14
+
+### Fixed
+
+- Tests + polish (audit M-11, L-01–L-08): fixture tests with fake
+  docker/apt binaries, a real openssl certificate and menu
+  interaction through a PTY; test suite split so no file exceeds
+  the guard warning size; dead code removed; security-update
+  counting matches the `-security` suite instead of any package
+  name containing "security"; docker reachability is checked
+  before counting; expired certificates report negative days
+  (rounded away from zero, never 0); a backup file with a future
+  mtime no longer counts as fresh; figlet installation runs
+  `apt-get update` first (still consent-gated); screenshots and
+  `__pycache__` are gitignored. Documented limits: certificate
+  scan covers `*/cert.pem` under `CERT_DIR` (Let's Encrypt
+  layout), GNU `date`/`find` are assumed (Debian/Ubuntu target),
+  the IP line shows the first two addresses, `--yes` consents to
+  all installer prompts in one go.
+
 ## [0.4.2] - 2026-12-14
 
 ### Fixed

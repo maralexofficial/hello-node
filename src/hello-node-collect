@@ -25,7 +25,11 @@ hn_collect_updates() {
     list="$(apt list --upgradable 2>/dev/null | tail -n +2)"
     [ -n "$list" ] || return 0
     CACHE_UPDATES_TOTAL="$(printf '%s\n' "$list" | grep -c . || true)"
-    CACHE_UPDATES_SECURITY="$(printf '%s\n' "$list" | grep -ci security || true)"
+    # Security updates: suite field contains -security (not just a
+    # package name containing "security"). Lists may be stale; the
+    # collector never runs apt-get update itself.
+    CACHE_UPDATES_SECURITY="$(printf '%s\n' "$list" | \
+        awk '$1 ~ /-security/ {n++} END {print n+0}')"
 }
 
 hn_collect_reboot() {
@@ -41,12 +45,12 @@ hn_collect_docker() {
     CACHE_DOCKER_TOTAL=""
     CACHE_DOCKER_UNHEALTHY=""
     command -v docker >/dev/null 2>&1 || return 0
+    # Check reachability first; only publish when docker answered.
+    docker info >/dev/null 2>&1 || return 0
     local all running unhealthy
     all="$(docker ps -a -q 2>/dev/null | grep -c . || true)"
     running="$(docker ps -q 2>/dev/null | grep -c . || true)"
     unhealthy="$(docker ps --filter health=unhealthy -q 2>/dev/null | grep -c . || true)"
-    # Only publish when docker actually answered.
-    docker info >/dev/null 2>&1 || return 0
     CACHE_DOCKER_TOTAL="$all"
     CACHE_DOCKER_RUNNING="$running"
     CACHE_DOCKER_UNHEALTHY="$unhealthy"
@@ -64,7 +68,12 @@ hn_collect_certs() {
         end_epoch="$(date -d "$(openssl x509 -in "$cert" -noout -enddate \
             2>/dev/null | cut -d= -f2)" +%s 2>/dev/null)" || continue
         [ -n "$end_epoch" ] || continue
-        days=$(( (end_epoch - now) / 86400 ))
+        if [ "$end_epoch" -ge "$now" ]; then
+            days=$(( (end_epoch - now) / 86400 ))
+        else
+            # Expired: negative, rounded away from zero (not 0).
+            days=$(( - ((now - end_epoch + 86399) / 86400) ))
+        fi
         name="$(basename "$(dirname "$cert")")"
         if [ -z "$CACHE_CERT_MIN_DAYS" ] || [ "$days" -lt "$CACHE_CERT_MIN_DAYS" ]; then
             CACHE_CERT_MIN_DAYS="$days"

@@ -21,12 +21,10 @@ fi
 . "$HN_LIB_DIR/layout.sh"
 # shellcheck source=lib/cache.sh
 . "$HN_LIB_DIR/cache.sh"
-# shellcheck source=lib/header.sh
 # shellcheck source=lib/banner.sh
 . "$HN_LIB_DIR/banner.sh"
 # shellcheck source=lib/header.sh
 . "$HN_LIB_DIR/header.sh"
-# shellcheck source=lib/system.sh
 # shellcheck source=lib/identity.sh
 . "$HN_LIB_DIR/identity.sh"
 # shellcheck source=lib/system.sh

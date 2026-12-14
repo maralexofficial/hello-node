@@ -199,7 +199,7 @@ hn_backup_before_update() {
 
 hn_apt_install_figlet() {
     if command -v apt-get >/dev/null 2>&1; then
-        apt-get install -y figlet || \
+        apt-get update -qq && apt-get install -y figlet || \
             printf 'figlet install failed; plain-text header will be used.\n'
     else
         printf 'apt-get not found; plain-text header will be used.\n'

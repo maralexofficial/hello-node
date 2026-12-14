@@ -21,6 +21,6 @@ hn_module_header() {
     name="$(hn_server_name)"
     role_line=""
     [ -n "$SERVER_ROLE" ] && role_line=" · $SERVER_ROLE"
-    printf '%s%s%s%s%s\n' "$C_BOLD" "$name" "$C_RESET" "$role_line" ""
+    printf '%s%s%s%s\n' "$C_BOLD" "$name" "$C_RESET" "$role_line"
     printf '%s%s%s\n' "$C_DIM" "$(uname -srm 2>/dev/null)" "$C_RESET"
 }
