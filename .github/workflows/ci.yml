@@ -43,8 +43,9 @@ jobs:
 
       - name: ShellCheck
         run: |
-          shellcheck -x install.sh update.sh uninstall.sh \
+          shellcheck -x bootstrap.sh install.sh update.sh uninstall.sh \
             scripts/install-common.sh scripts/install-motd.sh \
+            scripts/build-release.sh \
             src/hello-node src/hello-node-collect src/lib/*.sh \
             tests/run-tests.sh tests/bootstrap-tests.sh \
             tests/collector-tests.sh tests/hardening-tests.sh \
