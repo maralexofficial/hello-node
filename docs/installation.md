@@ -2,20 +2,24 @@
 
 ## Install
 
-One-liner — the piped script downloads the **pinned release** tarball
-from GitHub into a temp dir, verifies its SHA-256 against the checksum
-pinned in the script (`HELLO_NODE_REF` / `HELLO_NODE_TARBALL_SHA256`
-at the top of `bash install.sh`), extracts it safely and runs
-`bash install.sh` from there. It installs exactly that verified
-release tree, never whatever `main` currently is; a checksum mismatch
-aborts and installs nothing. See `docs/security.md` for the trust
-model and the operator-override rules
-(`HELLO_NODE_TARBALL_URL` + `HELLO_NODE_TARBALL_SHA256_OVERRIDE`):
+One-liner — `bootstrap.sh` is a release asset and the one
+release-channel mechanism. It resolves the **latest stable GitHub
+release** through the API (tarball and `SHA256SUMS` always from the
+same tag), verifies the tarball SHA-256 against `SHA256SUMS` before
+extraction, checks the payload `VERSION` against the tag, extracts
+safely and runs `bash install.sh` from the verified tree. A missing
+release, a missing asset or a checksum mismatch aborts and installs
+nothing — there is never a silent fallback to `main` (fail closed).
+`--version vX.Y.Z` pins one exact release; `--channel dev`
+explicitly selects the unverified `main` development state with a
+visible warning. Environment equivalents: `HELLO_NODE_CHANNEL`,
+`HELLO_NODE_VERSION`. Selection flags/environment are consumed by
+the bootstrap and never forwarded. See `docs/security.md`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/maralexofficial/hello-node/main/install.sh | sudo bash
+curl -fsSL https://github.com/maralexofficial/hello-node/releases/latest/download/bootstrap.sh | sudo bash -s -- install
 # non-interactive, consenting to a figlet apt install if needed:
-curl -fsSL https://raw.githubusercontent.com/maralexofficial/hello-node/main/install.sh | sudo bash -s -- --yes
+curl -fsSL https://github.com/maralexofficial/hello-node/releases/latest/download/bootstrap.sh | sudo bash -s -- install --yes
 ```
 
 Or from a clone:
@@ -77,13 +81,17 @@ Then edit `/etc/hello-node/config` and log in again.
 ## Update
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/maralexofficial/hello-node/main/update.sh | sudo bash
+curl -fsSL https://github.com/maralexofficial/hello-node/releases/latest/download/bootstrap.sh | sudo bash -s -- update
 # or, from a clone:
 sudo bash update.sh
 ```
 
-The update one-liner uses the same pinned, SHA-256-verified bootstrap
-as the installer and updates to exactly the pinned release.
+The update one-liner uses the same release-channel bootstrap as the
+installer and updates to the latest stable release.
+`bash bootstrap.sh update --version vX.Y.Z` pins one exact release —
+that is also the rollback path. `bash install.sh`/`bash update.sh`
+themselves are local-tree payload scripts: they never download
+anything and refuse to run without their tree.
 
 Updates preserve the existing configuration. The ownership marker must
 exist; otherwise run the installer first. Before anything is

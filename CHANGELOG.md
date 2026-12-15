@@ -6,6 +6,33 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
+### Changed
+
+- Release-channel bootstrap (`bootstrap.sh`, shipped as a release
+  asset) replaces the duplicated pinned-commit download blocks in
+  `install.sh`/`update.sh`, following the wireguard-installer
+  model. `bash bootstrap.sh install|update` defaults to the
+  latest stable GitHub release, verifies the tarball against the
+  release `SHA256SUMS` before extraction, checks the payload
+  `VERSION` against the tag, and fails closed (no release, no
+  asset or a checksum mismatch never falls back to `main`).
+  `--version vX.Y.Z` pins one exact release (rollback path);
+  `--channel dev` explicitly selects the unverified `main`
+  development state with a visible warning. Environment
+  equivalents: `HELLO_NODE_CHANNEL`, `HELLO_NODE_VERSION`.
+  Selection flags/environment are consumed by the bootstrap and
+  never forwarded, so the payload cannot recurse into another
+  download. `install.sh`/`update.sh` are local-tree payload
+  scripts now and refuse to run without their tree instead of
+  downloading code themselves; the former
+  `HELLO_NODE_TARBALL_URL`/`HELLO_NODE_TARBALL_SHA256_OVERRIDE`
+  operator overrides are removed and rejected with a migration
+  message. `scripts/build-release.sh` also emits `bootstrap.sh`
+  as a separate asset and covers it in `SHA256SUMS`. Runtime
+  change: needs a new release before the one-liner can use it.
+
 ## [0.4.5] - 2026-12-15
 
 ### Added

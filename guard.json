@@ -1,17 +1,6 @@
 {
-  "allowlist": [
-    {
-      "path": "install.sh",
-      "reason": "One-liner bootstrap duplicated verbatim in install.sh/update.sh on purpose: a piped script is standalone and cannot source shared code before the pinned tarball is verified (audit H-01/L-01). duplicate_fail_blocks is capped at the exact current count so new duplication still fails.",
-      "expires": "2027-06-14"
-    },
-    {
-      "path": "update.sh",
-      "reason": "One-liner bootstrap duplicated verbatim in install.sh/update.sh on purpose: a piped script is standalone and cannot source shared code before the pinned tarball is verified (audit H-01/L-01). duplicate_fail_blocks is capped at the exact current count so new duplication still fails.",
-      "expires": "2027-06-14"
-    }
-  ],
-  "duplicate_fail_blocks": 71,
+  "allowlist": [],
+  "duplicate_fail_blocks": 5,
   "duplicate_window": 8,
   "fail_lines": 700,
   "ignore": [],

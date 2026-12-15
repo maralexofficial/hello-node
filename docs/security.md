@@ -1,38 +1,39 @@
 # Security
 
-- **Pinned, verified one-liner (supply chain).** The piped
-  `bash install.sh` / `bash update.sh` bootstrap does not install
-  whatever `main` happens to be. Both scripts pin a release commit
-  (`HELLO_NODE_REF`) and the SHA-256 of that commit's GitHub archive
-  tarball (`HELLO_NODE_TARBALL_SHA256`) at the top of the script. The
-  bootstrap downloads
-  `https://github.com/maralexofficial/hello-node/archive/<pinned-ref>.tar.gz`,
-  verifies it with `sha256sum` **before** extracting or running
-  anything, and aborts — installing nothing — on a checksum mismatch
-  or when `sha256sum` is missing. Extraction rejects absolute paths,
-  `..` components and link/device entries and runs
+- **Release-channel bootstrap (supply chain).** Remote install/update
+  goes through `bootstrap.sh`, shipped as a release asset and fetched
+  from `releases/latest/download/bootstrap.sh`. It resolves the
+  latest stable GitHub release through the API (tarball and
+  `SHA256SUMS` always from the same tag), verifies the tarball
+  SHA-256 against `SHA256SUMS` **before** extracting or running
+  anything, checks the payload `VERSION` against the tag, and aborts
+  — installing nothing — on a missing release, a missing asset, a
+  checksum mismatch or a missing `sha256sum`. There is never a
+  silent fallback to `main` (fail closed). `--version vX.Y.Z` pins
+  one exact release (also the rollback path); `--channel dev` is the
+  explicit, visibly warned opt-in to the unverified `main`
+  development state. Extraction rejects absolute paths, `..`
+  components and link/device entries and runs
   `tar --no-same-owner --no-same-permissions` into a fresh temp
-  directory.
-- **Residual trust.** The pin + checksum model still trusts GitHub and
-  TLS for two things: delivering the bootstrap script itself
-  (`raw.githubusercontent.com/.../main/install.sh` — review it before
-  piping it into a root shell, as with any `curl | bash`), and
-  generating the archive tarball for the pinned commit. What it
-  removes is the moving target: a later push to `main`, a compromised
-  branch, or a substituted tarball no longer changes what the
-  one-liner installs, because anything that does not match the pinned
-  SHA-256 is refused. The checksum lives in the script you fetched,
-  so whoever can alter that script in transit can alter the pin too —
-  that is the documented residual risk of the one-liner form. For a
-  stronger guarantee, clone the repository, review the tree, and run
-  `sudo bash install.sh` from the clone.
-- **Operator override.** `HELLO_NODE_TARBALL_URL` is only accepted
-  together with `HELLO_NODE_TARBALL_SHA256_OVERRIDE` (a checksum the
-  operator supplies and is responsible for); the bootstrap then
-  prints a warning that the operator override, not the pinned
-  release, is in use. A URL override without a checksum override (or
-  vice versa) aborts. There is no way to skip verification, and the
-  former `HELLO_NODE_REPO_URL` override was removed.
+  directory. Selection flags/environment (`HELLO_NODE_CHANNEL`,
+  `HELLO_NODE_VERSION`) are consumed by the bootstrap and stripped
+  before the payload runs, so it cannot recurse into another
+  download.
+- **Payload scripts never download.** `bash install.sh` /
+  `bash update.sh` run their local tree only; piped without a tree
+  they refuse and point at the bootstrap. The pre-0.5.0
+  pinned-commit blocks and the `HELLO_NODE_TARBALL_URL` /
+  `HELLO_NODE_TARBALL_SHA256_OVERRIDE` operator overrides are gone;
+  setting them aborts with a migration message instead of being
+  silently ignored.
+- **Residual trust.** The release-channel model still trusts GitHub
+  and TLS for delivering `bootstrap.sh` itself and the release
+  assets (review the bootstrap before piping it into a root shell,
+  as with any `curl | bash`). What it removes is the moving target:
+  production installs a tagged, checksum-verified release, never
+  whatever `main` happens to be. For a stronger guarantee, clone the
+  repository, review the tree, and run `sudo bash install.sh` from
+  the clone.
 - **Config is data, never code.** `/etc/hello-node/config` and the status
   cache are parsed line by line against a key whitelist. They are never
   sourced, `eval`ed or otherwise executed, so a malicious or broken config

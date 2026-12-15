@@ -4,7 +4,9 @@
 # Usage:
 #   bash scripts/build-release.sh [vX.Y.Z] [output-dir]
 #
-# Builds hello-node-X.Y.Z.tar.gz, SHA256SUMS and RELEASE-NOTES.md
+# Builds hello-node-X.Y.Z.tar.gz, bootstrap.sh (separate release
+# asset, the one-liner entry point), SHA256SUMS covering both, and
+# RELEASE-NOTES.md
 # into the output directory (default: dist/). This is the single
 # release build: release.yml runs the tests and calls this script,
 # and a manual release uses exactly the same command.
@@ -50,7 +52,7 @@ fi
 
 # Explicit runtime allowlist: only these paths ship.
 allowlist=(
-    install.sh update.sh uninstall.sh
+    bootstrap.sh install.sh update.sh uninstall.sh
     VERSION CHANGELOG.md README.md LICENSE guard.json .gitignore
     config docs motd scripts src systemd tests
 )
@@ -85,7 +87,7 @@ rm -rf "$stage/$root/scripts/__pycache__" "$stage/$root/dist"
 # Normalize modes: dirs 755, files 644, executable scripts 755.
 find "$stage/$root" -type d -exec chmod 755 {} +
 find "$stage/$root" -type f -exec chmod 644 {} +
-for script in install.sh update.sh uninstall.sh \
+for script in bootstrap.sh install.sh update.sh uninstall.sh \
     motd/50-hello-node src/hello-node src/hello-node-collect \
     scripts/build-release.sh; do
     chmod 755 "$stage/$root/$script"
@@ -99,7 +101,12 @@ tar --sort=name --owner=0 --group=0 --numeric-owner \
 
 printf '# hello-node %s\n%s\n' "$version" "$notes" \
     > "$out_dir/RELEASE-NOTES.md"
-(cd "$out_dir" && sha256sum "$root.tar.gz" > SHA256SUMS)
+# bootstrap.sh ships as its own asset so the one-liner can fetch it
+# from releases/latest/download/bootstrap.sh; SHA256SUMS covers
+# both downloadable artifacts.
+cp bootstrap.sh "$out_dir/bootstrap.sh"
+chmod 755 "$out_dir/bootstrap.sh"
+(cd "$out_dir" && sha256sum "$root.tar.gz" bootstrap.sh > SHA256SUMS)
 
-echo "Built $out_dir/$root.tar.gz"
+echo "Built $out_dir/$root.tar.gz and $out_dir/bootstrap.sh"
 cat "$out_dir/SHA256SUMS"
