@@ -79,7 +79,7 @@ hn_pinboard_ssh() {
     fi
 
     if [ "$HN_DEMO" = "1" ]; then
-        printf '  Sessions: 2 (alex, root)\n'
+        printf '  Sessions: 2 (demo, root)\n'
         return 0
     fi
     local sessions users

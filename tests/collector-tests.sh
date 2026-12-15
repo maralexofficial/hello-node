@@ -8,11 +8,11 @@ mkdir -p "$TMP/bin2" "$TMP/backups/sub"
 cat > "$TMP/bin2/journalctl" <<'FAKEEOF'
 #!/usr/bin/env bash
 now="$(date +%s)"
-printf '%s.123456 host sshd[1]: Failed password for alex from 1.2.3.4 port 22 ssh2\n' "$((now - 100))"
-printf '%s.1 host sshd[1]: Failed publickey for invalid user alex from 1.2.3.4\n' "$((now - 90))"
+printf '%s.123456 host sshd[1]: Failed password for demo from 1.2.3.4 port 22 ssh2\n' "$((now - 100))"
+printf '%s.1 host sshd[1]: Failed publickey for invalid user demo from 1.2.3.4\n' "$((now - 90))"
 printf '%s.1 host sshd[1]: Invalid user bob from 1.2.3.4\n' "$((now - 80))"
-printf '%s.1 host sshd[1]: Accepted password for alex from 1.2.3.4\n' "$((now - 70))"
-printf 'garbage line Failed password for alex\n'
+printf '%s.1 host sshd[1]: Accepted password for demo from 1.2.3.4\n' "$((now - 70))"
+printf 'garbage line Failed password for demo\n'
 FAKEEOF
 cat > "$TMP/bin2/systemctl" <<'FAKEEOF'
 #!/usr/bin/env bash
@@ -26,7 +26,7 @@ PATH="$TMP/bin2:$PATH" HELLO_NODE_CONFIG="$TMP/backupconfig" \
 check "collector caches failed-login status ok" \
     grep -q '^CACHE_FAILED_LOGINS_STATUS=ok' "$TMP/status2"
 check "collector caches failed-login events" \
-    grep -qE '^CACHE_FAILED_LOGINS_EVENTS=[0-9]+:alex,[0-9]+:alex,[0-9]+:bob$' "$TMP/status2"
+    grep -qE '^CACHE_FAILED_LOGINS_EVENTS=[0-9]+:demo,[0-9]+:demo,[0-9]+:bob$' "$TMP/status2"
 check "collector caches failed services" \
     grep -q '^CACHE_FAILED_SERVICES=broken.service' "$TMP/status2"
 check "collector caches backup newest epoch" \
@@ -46,8 +46,8 @@ count_failed() { # count_failed <epoch-offset> <status> <collected-offset>
         HN_DEMO=0
         CACHE_FAILED_LOGINS_STATUS="$2"
         CACHE_COLLECTED_EPOCH="$(( $(date +%s) - $3 ))"
-        CACHE_FAILED_LOGINS_EVENTS="$(( $(date +%s) - 100 )):alex,$(( $(date +%s) - 50 )):alex,$(( $(date +%s) - 40 )):bob"
-        hn_failed_logins_since_last alex "$(( $(date +%s) - $1 ))"
+        CACHE_FAILED_LOGINS_EVENTS="$(( $(date +%s) - 100 )):demo,$(( $(date +%s) - 50 )):demo,$(( $(date +%s) - 40 )):bob"
+        hn_failed_logins_since_last demo "$(( $(date +%s) - $1 ))"
     )
 }
 if [ "$(count_failed 200 ok 0)" = "2" ]; then

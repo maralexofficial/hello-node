@@ -6,6 +6,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Example/test user renamed from `alex` to `demo` (demo mode,
+  config example, test fixtures). No runtime behavior change.
+
 ## [0.5.0] - 2026-12-15
 
 ### Changed

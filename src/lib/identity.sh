@@ -58,7 +58,7 @@ hn_tty_path() {
 
 hn_login_user() {
     if [ "${HN_DEMO:-0}" = "1" ]; then
-        printf 'alex'
+        printf 'demo'
         return 0
     fi
     local user

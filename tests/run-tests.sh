@@ -227,8 +227,8 @@ mkdir -p "$TMP/idbin"
 cat > "$TMP/idbin/last" <<'FAKEEOF'
 #!/usr/bin/env bash
 printf '%s\n' \
-  "alex     pts/1    198.51.100.7   Mon Dec 14 16:40:00 2026   still logged in" \
-  "alex     pts/0    203.0.113.5    Sun Dec 13 09:12:34 2026 - 10:00:00  (00:47)" \
+  "demo     pts/1    198.51.100.7   Mon Dec 14 16:40:00 2026   still logged in" \
+  "demo     pts/0    203.0.113.5    Sun Dec 13 09:12:34 2026 - 10:00:00  (00:47)" \
   "" \
   "wtmp begins Sun Dec  1 00:00:00 2026"
 FAKEEOF
@@ -236,7 +236,7 @@ chmod +x "$TMP/idbin/last"
 if (
     . src/lib/identity.sh
     HN_DEMO=0
-    info="$(PATH="$TMP/idbin:$PATH" hn_last_login_info alex)"
+    info="$(PATH="$TMP/idbin:$PATH" hn_last_login_info demo)"
     case "$info" in "2026-12-13 09:12|203.0.113.5|"*) true ;; *) false ;; esac
 ); then ok "last login: previous session parsed, current skipped"
 else bad "last login: previous session parsed, current skipped"; fi
@@ -249,20 +249,20 @@ chmod +x "$TMP/idbin/last"
 if (
     . src/lib/identity.sh
     HN_DEMO=0
-    [ -z "$(PATH="$TMP/idbin:$PATH" hn_last_login_info alex)" ]
+    [ -z "$(PATH="$TMP/idbin:$PATH" hn_last_login_info demo)" ]
 ); then ok "last login: no entry yields empty (first login)"
 else bad "last login: no entry yields empty (first login)"; fi
 
 # Local login without host field.
 cat > "$TMP/idbin/last" <<'FAKEEOF'
 #!/usr/bin/env bash
-printf '%s\n' "alex     tty1                    Sun Dec 13 08:00:00 2026 - 09:00:00  (01:00)"
+printf '%s\n' "demo     tty1                    Sun Dec 13 08:00:00 2026 - 09:00:00  (01:00)"
 FAKEEOF
 chmod +x "$TMP/idbin/last"
 if (
     . src/lib/identity.sh
     HN_DEMO=0
-    info="$(PATH="$TMP/idbin:$PATH" hn_last_login_info alex)"
+    info="$(PATH="$TMP/idbin:$PATH" hn_last_login_info demo)"
     case "$info" in "2026-12-13 08:00||"*) true ;; *) false ;; esac
 ); then ok "last login: local login without host parsed"
 else bad "last login: local login without host parsed"; fi
@@ -275,8 +275,8 @@ if (
     HN_DEMO=0
     CACHE_FAILED_LOGINS_STATUS="ok"
     CACHE_COLLECTED_EPOCH="$(date +%s)"
-    CACHE_FAILED_LOGINS_EVENTS="$((epoch+10)):alex,$((epoch+20)):alex,$((epoch+30)):bob,$((epoch-10)):alex"
-    [ "$(hn_failed_logins_since_last alex "$epoch")" = "2" ]
+    CACHE_FAILED_LOGINS_EVENTS="$((epoch+10)):demo,$((epoch+20)):demo,$((epoch+30)):bob,$((epoch-10)):demo"
+    [ "$(hn_failed_logins_since_last demo "$epoch")" = "2" ]
 ); then ok "failed logins: counted for derived user only"
 else bad "failed logins: counted for derived user only"; fi
 
@@ -286,8 +286,8 @@ if (
     HN_DEMO=0
     CACHE_FAILED_LOGINS_STATUS="unknown"
     CACHE_COLLECTED_EPOCH="$(date +%s)"
-    [ "$(hn_failed_logins_since_last alex "$epoch")" = "unknown" ] &&
-    [ "$(hn_failed_logins_since_last alex '')" = "unknown" ] &&
+    [ "$(hn_failed_logins_since_last demo "$epoch")" = "unknown" ] &&
+    [ "$(hn_failed_logins_since_last demo '')" = "unknown" ] &&
     [ "$(hn_failed_logins_since_last '' "$epoch")" = "unknown" ]
 ); then ok "failed logins: unknown instead of false zero"
 else bad "failed logins: unknown instead of false zero"; fi
