@@ -53,10 +53,18 @@ check "build-release: tarball emitted" \
     test -f "$TMP/dist/hello-node-$VERSION.tar.gz"
 check "build-release: bootstrap.sh asset emitted" \
     test -f "$TMP/dist/bootstrap.sh"
+check "build-release: install.sh asset emitted" \
+    test -f "$TMP/dist/install.sh"
+check "build-release: update.sh asset emitted" \
+    test -f "$TMP/dist/update.sh"
 check "build-release: SHA256SUMS covers tarball" \
     grep -q "hello-node-$VERSION.tar.gz" "$TMP/dist/SHA256SUMS"
 check "build-release: SHA256SUMS covers bootstrap.sh" \
     grep -q "bootstrap.sh" "$TMP/dist/SHA256SUMS"
+check "build-release: SHA256SUMS covers install.sh" \
+    grep -q "install.sh" "$TMP/dist/SHA256SUMS"
+check "build-release: SHA256SUMS covers update.sh" \
+    grep -q "update.sh" "$TMP/dist/SHA256SUMS"
 check "build-release: checksums verify" \
     bash -c "cd '$TMP/dist' && sha256sum -c SHA256SUMS"
 check "build-release: tarball contains bootstrap.sh" \
