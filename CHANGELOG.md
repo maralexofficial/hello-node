@@ -6,6 +6,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-15
+
+### Added
+
+- `scripts/build-release.sh`: the single release build for manual
+  releases and `release.yml`. Verifies tag/VERSION/CHANGELOG
+  agreement, builds `hello-node-X.Y.Z.tar.gz` from an explicit
+  runtime allowlist with normalized modes and reproducible tar
+  metadata, plus `SHA256SUMS` and `RELEASE-NOTES.md` from the
+  CHANGELOG section. Tooling only, no behavior change.
+
 ## [0.4.4] - 2026-12-14
 
 ### Fixed

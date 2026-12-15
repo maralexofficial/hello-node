@@ -65,7 +65,9 @@ hn_prune_backups() {
         [ -d "$dir" ] && [ ! -L "$dir" ] && total=$((total + 1))
     done
     for dir in "$HN_BACKUP_ROOT/$prefix"-*; do
-        [ -d "$dir" ] && [ ! -L "$dir" ] || continue
+        if [ ! -d "$dir" ] || [ -L "$dir" ]; then
+            continue
+        fi
         count=$((count + 1))
         if [ $((total - count)) -ge "$HN_BACKUP_KEEP" ]; then
             rm -rf "$dir"

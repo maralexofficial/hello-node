@@ -40,6 +40,22 @@ with a long-lived token, and never move a published tag.
    steps 4–5 with the tag's archive checksum. Never move a published
    tag.
 
+## Building release artifacts
+
+One build for manual releases and CI alike:
+
+```bash
+bash scripts/build-release.sh vX.Y.Z
+```
+
+This verifies tag/VERSION/CHANGELOG agreement (fail closed), then
+writes `dist/hello-node-X.Y.Z.tar.gz`, `dist/SHA256SUMS` and
+`dist/RELEASE-NOTES.md` (from the CHANGELOG section). The tarball
+uses an explicit runtime allowlist, normalized modes and
+reproducible tar metadata, so repeated builds are byte-identical.
+For a manual release, upload the tarball and `SHA256SUMS` as
+release assets and use `RELEASE-NOTES.md` as the release text.
+
 CI validates syntax, ShellCheck, tests and required files. A green
 CI run is not a security certification.
 
@@ -52,11 +68,11 @@ The workflow files live in `.github/workflows/`:
   `bash tests/bootstrap-tests.sh`), ShellCheck and code guard.
   Fork pull requests never run on the self-hosted runner.
 - `ci-guard.yml` — code guard only, same triggers and fork rule.
-- `release.yml` — tag push `vX.Y.Z` only: verifies the tag
-  matches `VERSION`, runs tests/ShellCheck/guard, builds
-  `hello-node-X.Y.Z.tar.gz` plus `SHA256SUMS`, and creates the
-  GitHub Release with notes from the matching `CHANGELOG.md`
-  section. It deploys nothing.
+- `release.yml` — tag push `vX.Y.Z` only: runs
+  tests/ShellCheck/guard, then calls
+  `bash scripts/build-release.sh vX.Y.Z` (the same build as a
+  manual release) and creates the GitHub Release from `dist/`.
+  It deploys nothing.
 
 All workflows run on the self-hosted runner
 (`runs-on: [self-hosted, linux, mx-runner]`); each file notes how
