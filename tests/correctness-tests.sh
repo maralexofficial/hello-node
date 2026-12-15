@@ -118,6 +118,35 @@ if (
 ); then ok "layout: width order tty/COLUMNS/tput, proportional left"
 else bad "layout: width order tty/COLUMNS/tput, proportional left"; fi
 
+# --- Ancestor pty: pam_motd without controlling terminal -----------------------
+# Fake proc tree: $$ -> 4242 (fd/0 = /dev/pts/99) -> 1. stty is
+# stubbed at the hn_stty_width seam; the walk itself is real.
+mkdir -p "$TMP/proc/$$" "$TMP/proc/4242/fd"
+printf 'Name:\ttest\nPPid:\t4242\n' > "$TMP/proc/$$/status"
+printf 'Name:\tsshd\nPPid:\t1\n' > "$TMP/proc/4242/status"
+ln -s /dev/pts/99 "$TMP/proc/4242/fd/0"
+ln -s /dev/null "$TMP/proc/4242/fd/1"
+if (
+    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
+    export HELLO_NODE_PROC_DIR="$TMP/proc"
+    hn_stty_width() { [ "$1" = "/dev/pts/99" ] && printf '110' || return 1; }
+    [ "$(hn_ancestor_tty_width)" = "110" ] &&
+    hn_tty_width() { return 1; }
+    [ "$(COLUMNS=80 hn_terminal_width)" = "110" ]
+); then ok "layout: ancestor pty width beats COLUMNS (pam_motd)"
+else bad "layout: ancestor pty width beats COLUMNS (pam_motd)"; fi
+
+# No terminal anywhere: silent fallback, empty stderr.
+if (
+    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
+    export HELLO_NODE_PROC_DIR="$TMP/no-proc"
+    err="$TMP/width-stderr"; : > "$err"
+    printf '#!/bin/sh\nexit 1\n' > "$TMP/fakebin/tput"
+    [ "$(COLUMNS= PATH="$TMP/fakebin:$PATH" hn_terminal_width 2>"$err")" = "80" ] && [ ! -s "$err" ] &&
+    ! hn_stty_width /dev/pts/does-not-exist-hello-node 2>"$err" && [ ! -s "$err" ]
+); then ok "layout: no tty falls back silently, stderr empty"
+else bad "layout: no tty falls back silently, stderr empty"; fi
+
 # --- HEADER_ALIGN: banner full-width above columns ------------------------------
 printf 'HEADER_TEXT="BRAND"\nHEADER_ALIGN=right\n' > "$TMP/alignconfig"
 out="$(HELLO_NODE_CONFIG="$TMP/alignconfig" HELLO_NODE_DEMO=1 COLUMNS=120 \

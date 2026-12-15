@@ -47,26 +47,68 @@ hn_valid_width() {
     [ "${#1}" -le 9 ] && [ "$1" -ge 20 ] && [ "$1" -le 500 ]
 }
 
-# Width of the controlling terminal. pam_motd runs the renderer
-# with stdout piped and COLUMNS unset, but /dev/tty still points
-# at the login terminal, so stty sees the real size there.
-# HELLO_NODE_TTY_DEVICE overrides the device for tests/demo only, under
-# the same override rules as the config paths (audit M-10).
-hn_tty_width() {
-    local dev="/dev/tty" size rows cols
-    if hn_allow_overrides && [ -n "${HELLO_NODE_TTY_DEVICE:-}" ]; then
-        dev="$HELLO_NODE_TTY_DEVICE"
-    fi
-    size="$(stty size < "$dev" 2>/dev/null)" || return 1
+# Width of a terminal device via stty. stderr is redirected
+# before stdin so a missing device fails silently (no shell
+# redirection error spam when there is no terminal at all).
+hn_stty_width() {
+    local size rows cols
+    size="$(stty size 2>/dev/null < "$1")" || return 1
     read -r rows cols <<< "$size"
     hn_valid_width "${cols:-}" || return 1
     printf '%s' "$cols"
 }
 
-# Detection order: controlling terminal, COLUMNS, tput, 80.
+# Width of the controlling terminal. pam_motd runs the renderer
+# with stdout piped and COLUMNS unset; /dev/tty may still point
+# at the login terminal, so stty can see the real size there.
+# HELLO_NODE_TTY_DEVICE overrides the device for tests/demo only, under
+# the same override rules as the config paths (audit M-10).
+hn_tty_width() {
+    local dev="/dev/tty"
+    if hn_allow_overrides && [ -n "${HELLO_NODE_TTY_DEVICE:-}" ]; then
+        dev="$HELLO_NODE_TTY_DEVICE"
+    fi
+    hn_stty_width "$dev"
+}
+
+# pam_motd may run without a controlling terminal at all
+# (/dev/tty unavailable), while an ancestor process (the sshd
+# session) still holds the login pty. Walk up the process tree
+# (bounded) and probe ancestor stdin/stdout/stderr devices.
+# HELLO_NODE_PROC_DIR overrides /proc for tests, same rules.
+hn_ancestor_tty_width() {
+    local proc="/proc" pid="$$" depth=0 ppid line fd target
+    if hn_allow_overrides && [ -n "${HELLO_NODE_PROC_DIR:-}" ]; then
+        proc="$HELLO_NODE_PROC_DIR"
+    fi
+    while [ "$depth" -lt 12 ]; do
+        depth=$((depth + 1))
+        ppid=""
+        while IFS= read -r line; do
+            case "$line" in
+                PPid:*) ppid="${line#PPid:}"; ppid="${ppid//[[:space:]]/}"; break ;;
+            esac
+        done 2>/dev/null < "$proc/$pid/status"
+        case "$ppid" in ''|*[!0-9]*|0|1) return 1 ;; esac
+        pid="$ppid"
+        for fd in 0 1 2; do
+            target="$(readlink "$proc/$pid/fd/$fd" 2>/dev/null)" || continue
+            case "$target" in
+                /dev/pts/*|/dev/tty[0-9]*|/dev/ttyS[0-9]*|/dev/console)
+                    hn_stty_width "$target" && return 0
+                    ;;
+            esac
+        done
+    done
+    return 1
+}
+
+# Detection order: controlling terminal, ancestor pty,
+# COLUMNS, tput, 80.
 hn_terminal_width() {
     local cols
     cols="$(hn_tty_width)" && { printf '%s' "$cols"; return 0; }
+    cols="$(hn_ancestor_tty_width)" && { printf '%s' "$cols"; return 0; }
     cols="${COLUMNS:-}"
     hn_valid_width "$cols" && { printf '%s' "$cols"; return 0; }
     cols="$(tput cols 2>/dev/null || printf '')"

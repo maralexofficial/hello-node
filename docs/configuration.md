@@ -75,9 +75,10 @@ no network access is involved.
 The banner is rendered full-width above the two columns; the
 columns span the whole terminal width (left column ~55%, pinboard
 right). Terminal width is detected from the controlling terminal
-(`stty size` on `/dev/tty`, which works under pam_motd where
-stdout is piped and `COLUMNS` is unset), then `COLUMNS`, then
-`tput cols`, falling back to 80.
+(`stty size` on `/dev/tty`), then from the login pty held by an
+ancestor process (pam_motd may run without a controlling
+terminal, with stdout piped and `COLUMNS` unset), then
+`COLUMNS`, then `tput cols`, falling back to 80.
 
 ## Identity and last login
 

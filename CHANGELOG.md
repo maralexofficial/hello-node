@@ -9,9 +9,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Layout on wide terminals: width is now detected from the
-  controlling terminal (`stty size` on `/dev/tty`) before
-  `COLUMNS`/`tput`, so pam_motd logins no longer fall back to
-  80 columns and render single-column with empty space right.
+  controlling terminal (`stty size` on `/dev/tty`), then from
+  the login pty held by an ancestor process (pam_motd may run
+  without a controlling terminal), before `COLUMNS`/`tput`, so
+  pam_motd logins no longer fall back to 80 columns and render
+  single-column with empty space right. Missing terminals fail
+  silently (no redirection error spam).
   The two columns span the full terminal width (left ~55%
   instead of a fixed 58).
 
