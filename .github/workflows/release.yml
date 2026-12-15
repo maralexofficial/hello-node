@@ -58,6 +58,8 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             "dist/hello-node-$version.tar.gz" \
             dist/bootstrap.sh \
+            dist/install.sh \
+            dist/update.sh \
             dist/SHA256SUMS \
             --title "hello-node $GITHUB_REF_NAME" \
             --notes-file dist/RELEASE-NOTES.md
