@@ -7,6 +7,7 @@
 # HEADER_FONT="slant"              # figlet font for HEADER_TEXT (optional,
 #                                  # empty = plain text; needs figlet)
 # HEADER_FILE="/etc/hello-node/banner.txt"  # own ASCII banner (wins over figlet)
+# HEADER_ALIGN=left                # banner alignment above the columns: left|right
 
 # Server name: auto = hostname is the server name,
 #              overwrite = manual server name from SERVER_NAME_OVERWRITE.

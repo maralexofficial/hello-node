@@ -1,22 +1,43 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034  # globals are used across modules
-# Header module: optional banner (file, cached figlet, or text),
-# server name and role. HEADER_FILE wins; figlet output comes from the
-# cache only, never generated at login.
+# Header module: optional banner (file, cached figlet, or text)
+# rendered full-width above the columns, aligned per HEADER_ALIGN
+# (left|right), then server name and role in the left column.
+# HEADER_FILE wins; figlet output comes from the cache only,
+# never generated at login.
+
+# Raw banner lines, sanitized, without color. Empty = no banner.
+hn_banner_lines() {
+    if [ -n "$HEADER_FILE" ] && [ -r "$HEADER_FILE" ]; then
+        hn_sanitize_stream < "$HEADER_FILE"
+    elif [ -n "$HEADER_FONT" ] && hn_banner_cache_fresh; then
+        hn_sanitize_stream < "$HN_BANNER_CACHE"
+    elif [ -n "$HEADER_TEXT" ]; then
+        printf '%s\n' "$HEADER_TEXT"
+    fi
+}
+
+hn_module_banner() {
+    local -a lines
+    mapfile -t lines < <(hn_banner_lines)
+    [ "${#lines[@]}" -gt 0 ] || return 0
+
+    local width line len pad
+    width="$(hn_terminal_width)"
+    for line in "${lines[@]}"; do
+        line="$(hn_truncate_visible "$line" "$width")"
+        pad=0
+        if [ "$HEADER_ALIGN" = "right" ]; then
+            len="$(hn_visible_len "$line")"
+            pad=$((width - len))
+            [ "$pad" -lt 0 ] && pad=0
+        fi
+        printf '%*s%s%s%s%s\n' "$pad" '' "$C_BOLD" "$C_ACCENT" \
+            "$line" "$C_RESET"
+    done
+}
 
 hn_module_header() {
-    if [ -n "$HEADER_FILE" ] && [ -r "$HEADER_FILE" ]; then
-        printf '%s' "$C_ACCENT"
-        hn_sanitize_stream < "$HEADER_FILE"
-        printf '%s' "$C_RESET"
-    elif [ -n "$HEADER_FONT" ] && hn_banner_cache_fresh; then
-        printf '%s' "$C_ACCENT"
-        hn_sanitize_stream < "$HN_BANNER_CACHE"
-        printf '%s' "$C_RESET"
-    elif [ -n "$HEADER_TEXT" ]; then
-        printf '%s%s%s%s\n' "$C_BOLD" "$C_ACCENT" "$HEADER_TEXT" "$C_RESET"
-    fi
-
     local name role_line
     name="$(hn_server_name)"
     role_line=""

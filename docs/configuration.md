@@ -12,6 +12,7 @@ Every key is optional — sensible defaults apply, config only overrides.
 | `HEADER_TEXT` | empty | Banner text shown at the top |
 | `HEADER_FONT` | empty | figlet font (e.g. `slant`) rendering `HEADER_TEXT` as ASCII art; empty = plain text |
 | `HEADER_FILE` | empty | Path to an ASCII banner file (wins over figlet and `HEADER_TEXT`) |
+| `HEADER_ALIGN` | `left` | Banner alignment above the columns: `left` or `right` (anything else = `left`) |
 | `SERVER_NAME` | `auto` | `auto` = hostname is the server name; `overwrite` = manual name |
 | `SERVER_NAME_OVERWRITE` | empty | Manual server name, wins in `overwrite` mode |
 | `SERVER_ROLE` | empty | Role shown next to the name, e.g. `Production` |
@@ -70,6 +71,13 @@ no network access is involved.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `LAYOUT_MIN_WIDTH` | `100` | Below this terminal width: single column |
+
+The banner is rendered full-width above the two columns; the
+columns span the whole terminal width (left column ~55%, pinboard
+right). Terminal width is detected from the controlling terminal
+(`stty size` on `/dev/tty`, which works under pam_motd where
+stdout is piped and `COLUMNS` is unset), then `COLUMNS`, then
+`tput cols`, falling back to 80.
 
 ## Identity and last login
 

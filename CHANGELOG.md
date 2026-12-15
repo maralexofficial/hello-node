@@ -4,7 +4,27 @@ All notable changes to hello-node are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.5.1] - 2026-12-15
+
+### Fixed
+
+- Layout on wide terminals: width is now detected from the
+  controlling terminal (`stty size` on `/dev/tty`) before
+  `COLUMNS`/`tput`, so pam_motd logins no longer fall back to
+  80 columns and render single-column with empty space right.
+  The two columns span the full terminal width (left ~55%
+  instead of a fixed 58).
+
+### Added
+
+- `HEADER_ALIGN` (`left`|`right`, default `left`): the banner
+  is rendered full-width above the columns, aligned to the
+  left or right terminal edge.
+- Bootstrap repository slug derivation: `bootstrap.sh` resolves
+  the `owner/repo` slug from `HELLO_NODE_REPOSITORY` (explicit
+  override, wins), else from the surrounding git clone's
+  `origin` (HTTPS, `git@github.com:` and SSH-alias forms), else
+  the documented default `maralexofficial/hello-node`.
 
 ### Changed
 

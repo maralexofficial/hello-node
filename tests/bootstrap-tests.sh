@@ -303,6 +303,45 @@ check "evil-dotdot: no file escaped the temp dir" test ! -e "$TMP/evil"
 check "evil-absolute: no file written to absolute path" \
     test ! -e /tmp/evil-absolute
 
+# --- Repository slug derivation (clone origin / env / default) ---------------
+# Dev channel is used so the fetched archive URL shows the slug.
+make_clone() { # make_clone <dir> <origin-url>
+    mkdir -p "$1/sub"
+    git -C "$1" init -q
+    git -C "$1" remote add origin "$2"
+}
+run_bootstrap_in() { # run_bootstrap_in <dir> [args...]
+    local dir="$1"; shift
+    ( cd "$dir" && PATH="$TMP/bin:$PATH" bash "$REPO/bootstrap.sh" "$@" )
+}
+slug_case() { # slug_case <name> <dir> <expected-slug> [env...]
+    local name="$1" dir="$2" expected="$3"; shift 3
+    : > "$FAKE_CURL_LOG"
+    out="$(env DESTDIR="$TMP/root-slug-$name" "$@" \
+        bash -c 'cd "$1" && shift && PATH="'"$TMP"'/bin:$PATH" bash "$@"' \
+        _ "$dir" "$REPO/bootstrap.sh" install --channel dev --yes 2>&1)"; rc=$?
+    check "slug $name: exit 0" test "$rc" -eq 0
+    check "slug $name: archive from $expected" \
+        grep -q "https://github.com/$expected/archive/refs/heads/main.tar.gz" \
+        "$FAKE_CURL_LOG"
+}
+make_clone "$TMP/clone-https" "https://github.com/somefork/hello-node.git"
+slug_case https "$TMP/clone-https" "somefork/hello-node"
+make_clone "$TMP/clone-ssh" "git@github.com:otherfork/hello-node.git"
+slug_case ssh "$TMP/clone-ssh/sub" "otherfork/hello-node"
+make_clone "$TMP/clone-alias" "git@github-work:aliasfork/hello-node"
+slug_case alias "$TMP/clone-alias" "aliasfork/hello-node"
+slug_case env-wins "$TMP/clone-https" "envfork/hello-node" \
+    HELLO_NODE_REPOSITORY="envfork/hello-node"
+slug_case no-clone "$TMP/empty" "maralexofficial/hello-node"
+make_clone "$TMP/clone-garbage" "https://example.invalid/not/a/repo"
+slug_case garbage "$TMP/clone-garbage" "maralexofficial/hello-node"
+out="$(DESTDIR="$TMP/root-slug-badenv" HELLO_NODE_REPOSITORY="not a slug" \
+    run_bootstrap install --channel dev --yes 2>&1)"; rc=$?
+check "slug bad env: refused" test "$rc" -ne 0
+check "slug bad env: clear error" contains "$out" "Invalid HELLO_NODE_REPOSITORY"
+check "slug bad env: nothing installed" test ! -e "$TMP/root-slug-badenv"
+
 # --- Piped payload refuses and points at the bootstrap ------------------------
 out="$(cd "$TMP/empty" && DESTDIR="$TMP/root-piped" bash -s -- --yes \
     < "$REPO/install.sh" 2>&1)"; rc=$?

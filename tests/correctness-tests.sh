@@ -83,6 +83,7 @@ if (
     . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
     [ "$(hn_visible_len '📌 Pinboard')" = "11" ] &&
     [ "$(hn_truncate_visible 'abcdefghijklmnopqrstuvwxyz' 10)" = "abcdefghi…" ] &&
+    hn_tty_width() { return 1; }
     [ "$(COLUMNS=99999 hn_terminal_width)" = "80" ] &&
     [ "$(COLUMNS=abc hn_terminal_width)" -ge 20 ]
 ); then ok "layout: wide glyphs, truncation, COLUMNS sanity"
@@ -96,8 +97,52 @@ out="$(HELLO_NODE_CONFIG="$TMP/longconfig" HELLO_NODE_DEMO=1 COLUMNS=120 \
     bash src/hello-node 2>/dev/null)"
 divider_line="$(printf '%s\n' "$out" | grep '│' | head -n 1)"
 divider_pos="$(printf '%s' "${divider_line%%│*}" | wc -m)"
-check "layout: divider stays at fixed column" \
-    test "$divider_pos" -le 62
+check "layout: divider stays at proportional column" \
+    test "$divider_pos" -le 70
+
+# --- Width detection order: tty > COLUMNS > tput > 80 ---------------------------
+mkdir -p "$TMP/fakebin"
+printf '#!/bin/sh\necho 140\n' > "$TMP/fakebin/tput"
+chmod +x "$TMP/fakebin/tput"
+if (
+    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
+    hn_tty_width() { printf '200'; }
+    [ "$(COLUMNS=120 hn_terminal_width)" = "200" ] &&
+    hn_tty_width() { return 1; }
+    [ "$(COLUMNS=120 hn_terminal_width)" = "120" ] &&
+    [ "$(COLUMNS= PATH="$TMP/fakebin:$PATH" hn_terminal_width)" = "140" ] &&
+    [ "$(COLUMNS=99999 PATH="$TMP/fakebin:$PATH" hn_terminal_width)" = "140" ] &&
+    [ "$(hn_left_width 200)" = "110" ] &&
+    [ "$(hn_left_width 120)" = "66" ] &&
+    [ "$(hn_left_width 100)" = "55" ]
+); then ok "layout: width order tty/COLUMNS/tput, proportional left"
+else bad "layout: width order tty/COLUMNS/tput, proportional left"; fi
+
+# --- HEADER_ALIGN: banner full-width above columns ------------------------------
+printf 'HEADER_TEXT="BRAND"\nHEADER_ALIGN=right\n' > "$TMP/alignconfig"
+out="$(HELLO_NODE_CONFIG="$TMP/alignconfig" HELLO_NODE_DEMO=1 COLUMNS=120 \
+    bash src/hello-node 2>/dev/null)"
+banner_line="$(printf '%s\n' "$out" | grep 'BRAND' | head -n 1)"
+case "$banner_line" in *' BRAND') ok "HEADER_ALIGN=right aligns banner right" ;;
+    *) bad "HEADER_ALIGN=right aligns banner right" ;; esac
+printf 'HEADER_TEXT="BRAND"\nHEADER_ALIGN=sideways\n' > "$TMP/alignconfig"
+out="$(HELLO_NODE_CONFIG="$TMP/alignconfig" HELLO_NODE_DEMO=1 COLUMNS=120 \
+    bash src/hello-node 2>/dev/null)"
+banner_line="$(printf '%s\n' "$out" | grep 'BRAND' | head -n 1)"
+case "$banner_line" in 'BRAND'*) ok "HEADER_ALIGN invalid falls back to left" ;;
+    *) bad "HEADER_ALIGN invalid falls back to left" ;; esac
+
+# --- Wide (200) two columns span width; narrow (80) single column ---------------
+out="$(HELLO_NODE_CONFIG="$TMP/none" HELLO_NODE_DEMO=1 COLUMNS=200 \
+    bash src/hello-node 2>/dev/null)"
+divider_line="$(printf '%s\n' "$out" | grep '│' | head -n 1)"
+divider_pos="$(printf '%s' "${divider_line%%│*}" | wc -m)"
+check "layout: wide terminal divider near 55%" \
+    test "$divider_pos" -gt 100
+out="$(HELLO_NODE_CONFIG="$TMP/none" HELLO_NODE_DEMO=1 COLUMNS=80 \
+    bash src/hello-node 2>/dev/null)"
+case "$out" in *│*) bad "layout: 80 cols single column" ;;
+    *) ok "layout: 80 cols single column" ;; esac
 
 # --- M-10: root ignores environment overrides unless explicitly allowed ----------
 if [ "$(id -u)" -eq 0 ]; then

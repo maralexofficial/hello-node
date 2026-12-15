@@ -16,6 +16,15 @@ visible warning. Environment equivalents: `HELLO_NODE_CHANNEL`,
 `HELLO_NODE_VERSION`. Selection flags/environment are consumed by
 the bootstrap and never forwarded. See `docs/security.md`:
 
+The repository slug (`owner/repo`) is resolved in this order:
+`HELLO_NODE_REPOSITORY` (explicit slug override) wins; otherwise,
+when the bootstrap runs inside or near a git clone, the slug is
+derived from that clone's `origin` (`git remote get-url origin`;
+HTTPS, `git@github.com:` and SSH-alias `git@<alias>:` forms), so
+forks work without editing the script; with no clone or an
+unparseable origin it falls back to the documented default
+`maralexofficial/hello-node`. An invalid explicit override aborts.
+
 ```bash
 curl -fsSL https://github.com/maralexofficial/hello-node/releases/latest/download/bootstrap.sh | sudo bash -s -- install
 # non-interactive, consenting to a figlet apt install if needed:

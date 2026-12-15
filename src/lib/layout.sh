@@ -41,23 +41,59 @@ hn_pad() {
     fi
 }
 
-hn_terminal_width() {
-    local cols="${COLUMNS:-}"
-    case "$cols" in ''|*[!0-9]*)
-        cols="$(tput cols 2>/dev/null || printf '80')" ;;
-    esac
-    # Never trust an absurd COLUMNS value (audit M-09).
-    cols="$(hn_num_range "$cols" 80 20 500)"
+# A width is only trusted inside a sane range (audit M-09).
+hn_valid_width() {
+    case "$1" in ''|*[!0-9]*) return 1 ;; esac
+    [ "${#1}" -le 9 ] && [ "$1" -ge 20 ] && [ "$1" -le 500 ]
+}
+
+# Width of the controlling terminal. pam_motd runs the renderer
+# with stdout piped and COLUMNS unset, but /dev/tty still points
+# at the login terminal, so stty sees the real size there.
+# HELLO_NODE_TTY_DEVICE overrides the device for tests/demo only, under
+# the same override rules as the config paths (audit M-10).
+hn_tty_width() {
+    local dev="/dev/tty" size rows cols
+    if hn_allow_overrides && [ -n "${HELLO_NODE_TTY_DEVICE:-}" ]; then
+        dev="$HELLO_NODE_TTY_DEVICE"
+    fi
+    size="$(stty size < "$dev" 2>/dev/null)" || return 1
+    read -r rows cols <<< "$size"
+    hn_valid_width "${cols:-}" || return 1
     printf '%s' "$cols"
 }
 
+# Detection order: controlling terminal, COLUMNS, tput, 80.
+hn_terminal_width() {
+    local cols
+    cols="$(hn_tty_width)" && { printf '%s' "$cols"; return 0; }
+    cols="${COLUMNS:-}"
+    hn_valid_width "$cols" && { printf '%s' "$cols"; return 0; }
+    cols="$(tput cols 2>/dev/null || printf '')"
+    hn_valid_width "$cols" && { printf '%s' "$cols"; return 0; }
+    printf '80'
+}
+
+# Left column: ~55% of the terminal, clamped so the pinboard
+# always keeps a usable width on wide and narrow terminals.
+hn_left_width() {
+    local width="$1" left
+    left=$((width * 55 / 100))
+    [ "$left" -lt 48 ] && left=48
+    [ "$left" -gt 110 ] && left=110
+    [ "$left" -gt $((width - 33)) ] && left=$((width - 33))
+    printf '%s' "$left"
+}
+
 # hn_render_columns <left-file> <right-file>
-# Left column width is fixed; right column follows after a divider.
+# Columns span the full terminal width: left ~55%, pinboard
+# right after a divider. Narrow terminals: single column.
 hn_render_columns() {
     local left_file="$1" right_file="$2"
-    local width min_width left_width=58
+    local width min_width left_width
     width="$(hn_terminal_width)"
     min_width="$(hn_num "$LAYOUT_MIN_WIDTH" 100)"
+    left_width="$(hn_left_width "$width")"
 
     if [ ! -s "$right_file" ] || [ "$width" -lt "$min_width" ]; then
         cat "$left_file"

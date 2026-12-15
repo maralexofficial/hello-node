@@ -26,11 +26,19 @@
 # the extracted install.sh/update.sh run their local tree and
 # cannot recurse into another download. Those scripts are
 # local-tree only; from a clone, run them directly.
+#
+# Repository slug (owner/repo) resolution, in order:
+#   1. HELLO_NODE_REPOSITORY (explicit override, slug form)
+#   2. origin of the git clone this runs in/near (working
+#      directory first, then the script's directory), so forks
+#      and SSH-alias remotes (git@<alias>:owner/repo) work
+#   3. the documented default maralexofficial/hello-node
+# An unparseable origin falls back to the default; an invalid
+# explicit override fails closed instead of being guessed.
 set -Eeuo pipefail
 umask 077
 
-REPOSITORY="https://github.com/maralexofficial/hello-node"
-API_REPOSITORY="https://api.github.com/repos/maralexofficial/hello-node"
+DEFAULT_REPOSITORY_SLUG="maralexofficial/hello-node"
 MODE=""
 CHANNEL="${HELLO_NODE_CHANNEL:-}"
 VERSION_PIN="${HELLO_NODE_VERSION:-}"
@@ -58,7 +66,10 @@ Source selection:
   --yes, -y        Forwarded to the installer/updater: consent
                    without prompts (figlet apt install, MOTD
                    cleanup, SSH PrintLastLog drop-in).
-Environment: HELLO_NODE_CHANNEL, HELLO_NODE_VERSION.
+Environment: HELLO_NODE_CHANNEL, HELLO_NODE_VERSION,
+HELLO_NODE_REPOSITORY (owner/repo slug override; default: the
+origin slug of the surrounding git clone, else
+maralexofficial/hello-node).
 Selection flags/environment are consumed by bootstrap.sh and are
 not forwarded; remaining arguments are forwarded to the payload
 script, which validates them.
@@ -68,6 +79,63 @@ EOF
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 info() { printf '%s\n' "$*"; }
 warn() { printf 'WARNING: %s\n' "$*" >&2; }
+
+# --- repository slug resolution -------------------------------------
+# Valid slug: owner/repo with GitHub-legal characters, no dot
+# segments. Anything else is not a slug we will build URLs from.
+valid_slug() {
+    [[ "$1" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?/[A-Za-z0-9._-]+$ ]] \
+        && [[ "$1" != *".."* ]]
+}
+
+# slug_from_origin <url>: print owner/repo for the origin forms
+# https://github.com/owner/repo(.git), git@github.com:owner/repo
+# and SSH aliases git@<alias>:owner/repo (plus ssh://git@host/...).
+# Prints nothing for anything unparseable.
+slug_from_origin() {
+    local url="${1%/}" slug=""
+    url="${url%.git}"
+    if [[ "$url" =~ ^https?://github\.com/([^/]+)/([^/]+)$ ]]; then
+        slug="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+    elif [[ "$url" =~ ^ssh://git@[^/]+/([^/]+)/([^/]+)$ ]]; then
+        slug="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+    elif [[ "$url" =~ ^git@[^:/]+:([^/]+)/([^/]+)$ ]]; then
+        slug="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+    fi
+    if [[ -n "$slug" ]] && valid_slug "$slug"; then
+        printf '%s' "$slug"
+    fi
+}
+
+# origin_slug_in <dir>: slug of that directory's clone origin
+# (git walks up to the clone root), empty when there is none.
+origin_slug_in() {
+    local dir="$1" origin=""
+    [[ -n "$dir" && -d "$dir" ]] || return 0
+    command -v git >/dev/null 2>&1 || return 0
+    origin="$(git -C "$dir" remote get-url origin 2>/dev/null)" || return 0
+    slug_from_origin "$origin"
+}
+
+resolve_repository_slug() {
+    if [[ -n "${HELLO_NODE_REPOSITORY:-}" ]]; then
+        valid_slug "$HELLO_NODE_REPOSITORY" \
+            || fail "Invalid HELLO_NODE_REPOSITORY: $HELLO_NODE_REPOSITORY (expected owner/repo slug)."
+        printf '%s' "$HELLO_NODE_REPOSITORY"
+        return 0
+    fi
+    local slug script_dir=""
+    slug="$(origin_slug_in "$PWD")"
+    if [[ -z "$slug" && -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+        script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+        slug="$(origin_slug_in "$script_dir")"
+    fi
+    printf '%s' "${slug:-$DEFAULT_REPOSITORY_SLUG}"
+}
+
+REPOSITORY_SLUG="$(resolve_repository_slug)" || exit 1
+REPOSITORY="https://github.com/$REPOSITORY_SLUG"
+API_REPOSITORY="https://api.github.com/repos/$REPOSITORY_SLUG"
 
 # shellcheck disable=SC2317 # invoked via the EXIT trap below
 cleanup_temp() {
@@ -259,7 +327,7 @@ info "Source: hello-node $SOURCE_VERSION ($SOURCE_LABEL)."
 
 # The extracted scripts must run their local tree: strip every
 # selection variable so they cannot recurse into a new download.
-unset HELLO_NODE_CHANNEL HELLO_NODE_VERSION \
+unset HELLO_NODE_CHANNEL HELLO_NODE_VERSION HELLO_NODE_REPOSITORY \
     HELLO_NODE_TARBALL_URL HELLO_NODE_TARBALL_SHA256_OVERRIDE \
     HELLO_NODE_REPO_URL
 

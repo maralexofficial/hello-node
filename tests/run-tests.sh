@@ -5,6 +5,8 @@
 set -u
 # Tests run as root in CI/VMs; opt in to env overrides (audit M-10).
 export HELLO_NODE_ALLOW_OVERRIDES=1
+# Width simulation via COLUMNS must not see the runner's real tty.
+export HELLO_NODE_TTY_DEVICE=/dev/null
 cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 2
 
 PASS=0 FAIL=0
