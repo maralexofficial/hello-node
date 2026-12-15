@@ -22,8 +22,9 @@ with a long-lived token, and never move a published tag.
    `--channel dev` only as the explicit development opt-in).
 4. Build the artifacts and create the GitHub Release for tag
    `vX.Y.Z` (maintainer step, or `release.yml` on the tag push),
-   uploading **all three** assets: `hello-node-X.Y.Z.tar.gz`,
-   `bootstrap.sh` and `SHA256SUMS` (which covers both). Without the
+   uploading **all five** assets: `hello-node-X.Y.Z.tar.gz`,
+   `bootstrap.sh`, `install.sh`, `update.sh` and `SHA256SUMS`
+   (which covers every asset). Without the
    `bootstrap.sh` asset the one-liner breaks; without `SHA256SUMS`
    the bootstrap refuses the release (fail closed). Never move a
    published tag.
@@ -38,13 +39,14 @@ bash scripts/build-release.sh vX.Y.Z
 
 This verifies tag/VERSION/CHANGELOG agreement (fail closed), then
 writes `dist/hello-node-X.Y.Z.tar.gz`, `dist/bootstrap.sh` (the
-one-liner entry point, shipped as its own asset), `dist/SHA256SUMS`
-(covering both) and
+one-liner entry point, shipped as its own asset),
+`dist/install.sh`, `dist/update.sh`, `dist/SHA256SUMS`
+(covering every asset) and
 `dist/RELEASE-NOTES.md` (from the CHANGELOG section). The tarball
 uses an explicit runtime allowlist, normalized modes and
 reproducible tar metadata, so repeated builds are byte-identical.
-For a manual release, upload the tarball, `bootstrap.sh` and
-`SHA256SUMS` as release assets and use `RELEASE-NOTES.md` as the
+For a manual release, upload the tarball, `bootstrap.sh`,
+`install.sh`, `update.sh` and `SHA256SUMS` as release assets and use `RELEASE-NOTES.md` as the
 release text.
 
 CI validates syntax, ShellCheck, tests and required files. A green
