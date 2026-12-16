@@ -4,6 +4,21 @@ All notable changes to hello-node are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Bootstrap `--channel dev` no longer downloads an
+  unauthenticated `main` branch archive. It runs inside a local
+  git clone, pulls that clone fast-forward through its origin
+  (`git pull --ff-only origin main`, deploy key / SSH alias, as
+  the clone owner when run as root in someone else's clone) and
+  installs from the local tree; without a clone it fails closed
+  with clone instructions and installs nothing. The stable
+  channel is unchanged (latest/pinned release, SHA-256 verified
+  against `SHA256SUMS`); `curl`/`tar`/`sha256sum` are now
+  required for stable only, dev needs `git`.
+
 ## [0.5.1] - 2026-12-15
 
 ### Fixed
@@ -31,7 +46,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Example/test user renamed from `alex` to `demo` (demo mode,
+- Example/test user renamed to `demo` (demo mode,
   config example, test fixtures). No runtime behavior change.
 
 ## [0.5.0] - 2026-12-15

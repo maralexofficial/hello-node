@@ -3,8 +3,10 @@
 # Release-channel bootstrap tests (0.5.0): stable resolution via
 # the GitHub API (mocked curl), SHA256SUMS verification before
 # extraction, fail-closed cases, --version pin, --channel dev
-# warning, selection args consumed (no recursion), safe
-# extraction, payload scripts refuse to download.
+# from a local clone only (pull through origin, no archive
+# download; without a clone it fails closed), selection args
+# consumed (no recursion), safe extraction, payload scripts
+# refuse to download.
 # Usage: bash tests/bootstrap-tests.sh
 set -u
 cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 2
@@ -32,8 +34,12 @@ check "bootstrap: resolves latest via GitHub API" \
     grep -Fq 'releases/latest' bootstrap.sh
 check "bootstrap: pin resolves via tags API" \
     grep -Fq 'releases/tags/v$VERSION_PIN' bootstrap.sh
-check "bootstrap: dev channel is main archive" \
-    grep -Fq 'archive/refs/heads/main.tar.gz' bootstrap.sh
+check "bootstrap: dev channel pulls clone origin" \
+    grep -Fq 'pull --ff-only origin main' bootstrap.sh
+check "bootstrap: no unauthenticated main archive" \
+    bash -c '! grep -q "archive/refs/heads" bootstrap.sh'
+check "bootstrap: dev without clone fails closed" \
+    grep -Fq 'Dev channel needs a local git clone' bootstrap.sh
 check "bootstrap: safe extraction flags" \
     grep -Fq 'tar --no-same-owner --no-same-permissions' bootstrap.sh
 verify_line="$(grep -n 'actual_sha="$(sha256sum' bootstrap.sh | cut -d: -f1)"
@@ -92,7 +98,6 @@ case "$url" in
         [ "${FAKE_FAIL_API:-0}" = "1" ] && exit 22
         src="$FAKE_RELEASE_JSON" ;;
     */SHA256SUMS) src="$FAKE_SUMS" ;;
-    */archive/refs/heads/main.tar.gz) src="$FAKE_DEV_TARBALL" ;;
     *.tar.gz) src="$FAKE_TARBALL" ;;
 esac
 [ -n "$src" ] && [ -f "$src" ] || exit 22
@@ -119,13 +124,11 @@ export FAKE_CURL_LOG="$TMP/curl.log"
 export FAKE_RELEASE_JSON="$TMP/release.json"
 export FAKE_TARBALL="$TMP/dist/hello-node-$VERSION.tar.gz"
 export FAKE_SUMS="$TMP/dist/SHA256SUMS"
-# Dev tarball: main-archive shape (hello-node-main/ root).
-mkdir -p "$TMP/devpkg"
-tar --exclude=./screenshots --exclude=./dist --exclude=./release-0.4.3 \
-    --exclude=./release-0.4.4 --exclude=./.github -cf - . \
-    | tar -xf - -C "$TMP/devpkg" --transform 's,^\./,hello-node-main/,'
-tar -czf "$TMP/dev.tar.gz" -C "$TMP/devpkg" hello-node-main
-export FAKE_DEV_TARBALL="$TMP/dev.tar.gz"
+# Standalone bootstrap copy outside any clone: the dev channel
+# must refuse with it (in CI the checkout itself is a clone, so
+# running the in-tree bootstrap.sh would find that clone).
+mkdir -p "$TMP/standalone"
+cp bootstrap.sh "$TMP/standalone/bootstrap.sh"
 
 run_bootstrap() { # run_bootstrap [args...] (env passes through)
     ( cd "$TMP/empty" && PATH="$TMP/bin:$PATH" bash "$REPO/bootstrap.sh" "$@" )
@@ -254,22 +257,94 @@ check "no recursion: exit 0" test "$rc" -eq 0
 check "no recursion: selection env stripped, --yes forwarded" \
     contains "$out" "channel=[] version=[] args=[--yes]"
 
-# --- Dev channel: warning, unverified, installs -------------------------------
+# --- Dev channel: local clone, pull through origin, local tree ---------------
+# Origin repo with this tree, cloned; a later origin commit must
+# arrive via the bootstrap's own pull and be what gets installed.
+git_test() { git -c user.name=test -c user.email=test@example.invalid "$@"; }
+mkdir -p "$TMP/dev-origin"
+tar --exclude=./screenshots --exclude=./dist --exclude=./release-0.4.3 \
+    --exclude=./release-0.4.4 --exclude=./preview --exclude=./.github \
+    -cf - . | tar -xf - -C "$TMP/dev-origin"
+git_test -C "$TMP/dev-origin" init -q -b main
+git_test -C "$TMP/dev-origin" add -A
+git_test -C "$TMP/dev-origin" commit -qm initial
+git_test clone -q "$TMP/dev-origin" "$TMP/dev-clone"
+printf '# dev-pull-marker-1\n' >> "$TMP/dev-origin/motd/50-hello-node"
+git_test -C "$TMP/dev-origin" commit -qam marker-1
+
 : > "$FAKE_CURL_LOG"
 export DESTDIR="$TMP/root-dev"
-out="$(run_bootstrap install --channel dev --yes 2>&1)"; rc=$?
-check "dev install: exit 0" test "$rc" -eq 0
-check "dev install: unverified warning" \
-    contains "$out" "Dev channel: downloading the main branch, unverified"
-check "dev install: motd entry" \
-    test -x "$DESTDIR/etc/update-motd.d/50-hello-node"
-check "dev install: main archive fetched" \
-    grep -q 'refs/heads/main' "$FAKE_CURL_LOG"
-check "dev install: no SHA256SUMS fetched" \
-    bash -c "! grep -q 'SHA256SUMS' '$FAKE_CURL_LOG'"
+out="$(cd "$TMP/empty" && PATH="$TMP/bin:$PATH" \
+    bash "$TMP/dev-clone/bootstrap.sh" install --channel dev --yes 2>&1)"; rc=$?
+check "dev clone install: exit 0" test "$rc" -eq 0
+check "dev clone install: unverified warning" \
+    contains "$out" "Dev channel: unverified development state"
+check "dev clone install: pulled through origin" \
+    contains "$out" "Updating local clone $TMP/dev-clone through its origin"
+check "dev clone install: pulled commit in clone" \
+    grep -q dev-pull-marker-1 "$TMP/dev-clone/motd/50-hello-node"
+check "dev clone install: installed from pulled tree" \
+    grep -q dev-pull-marker-1 "$DESTDIR/etc/update-motd.d/50-hello-node"
+check "dev clone install: nothing downloaded" test ! -s "$FAKE_CURL_LOG"
 unset DESTDIR
 
-# --- Unsafe tarball entries rejected (dev path, safe extraction) --------------
+# Piped bootstrap inside a clone subdir finds the clone via cwd.
+printf '# dev-pull-marker-2\n' >> "$TMP/dev-origin/motd/50-hello-node"
+git_test -C "$TMP/dev-origin" commit -qam marker-2
+mkdir -p "$TMP/dev-clone/sub"
+export DESTDIR="$TMP/root-dev-piped"
+out="$(cd "$TMP/dev-clone/sub" && PATH="$TMP/bin:$PATH" \
+    bash -s -- install --channel dev --yes \
+    < "$TMP/standalone/bootstrap.sh" 2>&1)"; rc=$?
+check "dev piped in clone: exit 0" test "$rc" -eq 0
+check "dev piped in clone: installed from pulled tree" \
+    grep -q dev-pull-marker-2 "$DESTDIR/etc/update-motd.d/50-hello-node"
+check "dev piped in clone: nothing downloaded" test ! -s "$FAKE_CURL_LOG"
+unset DESTDIR
+
+# Root bootstrap in a clone owned by another user pulls as that
+# owner (their keys, no root-owned files in their .git).
+if [ "$(id -u)" -eq 0 ] && command -v runuser >/dev/null 2>&1 \
+        && id nobody >/dev/null 2>&1; then
+    chmod 755 "$TMP"
+    # The local-path origin is owned by the clone owner too, as
+    # a real SSH origin would not be a local repository at all.
+    chown -R nobody "$TMP/dev-clone" "$TMP/dev-origin"
+    printf '# dev-pull-marker-3\n' >> "$TMP/dev-origin/motd/50-hello-node"
+    runuser -u nobody -- env HOME="$TMP/dev-origin" \
+        git -c user.name=test -c user.email=test@example.invalid \
+        -C "$TMP/dev-origin" commit -qam marker-3
+    rm -f "$TMP/dev-clone/.git/FETCH_HEAD"
+    export DESTDIR="$TMP/root-dev-owner"
+    out="$(cd "$TMP/empty" && PATH="$TMP/bin:$PATH" \
+        bash "$TMP/dev-clone/bootstrap.sh" install --channel dev --yes 2>&1)"; rc=$?
+    check "dev owner pull: exit 0" test "$rc" -eq 0
+    check "dev owner pull: installed from pulled tree" \
+        grep -q dev-pull-marker-3 "$DESTDIR/etc/update-motd.d/50-hello-node"
+    check "dev owner pull: FETCH_HEAD owned by clone owner" \
+        test "$(stat -c %U "$TMP/dev-clone/.git/FETCH_HEAD")" = "nobody"
+    unset DESTDIR
+else
+    ok "dev owner pull: skipped (needs root + runuser + nobody)"
+fi
+
+# --- Dev channel without a clone: fail closed, clone instructions -------------
+: > "$FAKE_CURL_LOG"
+export DESTDIR="$TMP/root-dev-noclone"
+out="$(cd "$TMP/empty" && PATH="$TMP/bin:$PATH" \
+    bash "$TMP/standalone/bootstrap.sh" install --channel dev --yes 2>&1)"; rc=$?
+check "dev no clone: non-zero exit" test "$rc" -ne 0
+check "dev no clone: clear error" \
+    contains "$out" "Dev channel needs a local git clone"
+check "dev no clone: clone instructions" \
+    contains "$out" "git clone git@github.com:maralexofficial/hello-node.git"
+check "dev no clone: bootstrap rerun shown" \
+    contains "$out" "sudo bash bootstrap.sh install --channel dev"
+check "dev no clone: nothing installed" test ! -e "$DESTDIR"
+check "dev no clone: nothing downloaded" test ! -s "$FAKE_CURL_LOG"
+unset DESTDIR
+
+# --- Unsafe tarball entries rejected (stable path, safe extraction) -----------
 python3 - "$TMP" <<'PYEOF'
 import io, sys, tarfile
 tmp = sys.argv[1]
@@ -292,9 +367,12 @@ make("evil-absolute.tar.gz", base + [("/tmp/evil-absolute", b"pwned\n", None)])
 make("evil-symlink.tar.gz", base + [("hello-node-main/link", b"", "/etc")])
 PYEOF
 for evil in evil-dotdot evil-absolute evil-symlink; do
+    ( cd "$TMP" && sha256sum "$evil.tar.gz" \
+        | sed "s|$evil.tar.gz|hello-node-$VERSION.tar.gz|" \
+        > "SHA256SUMS.$evil" )
     export DESTDIR="$TMP/root-$evil"
-    out="$(FAKE_DEV_TARBALL="$TMP/$evil.tar.gz" \
-        run_bootstrap install --channel dev --yes 2>&1)"; rc=$?
+    out="$(FAKE_TARBALL="$TMP/$evil.tar.gz" FAKE_SUMS="$TMP/SHA256SUMS.$evil" \
+        run_bootstrap install --yes 2>&1)"; rc=$?
     check "$evil: non-zero exit" test "$rc" -ne 0
     check "$evil: nothing installed" test ! -e "$DESTDIR"
     unset DESTDIR
@@ -304,25 +382,23 @@ check "evil-absolute: no file written to absolute path" \
     test ! -e /tmp/evil-absolute
 
 # --- Repository slug derivation (clone origin / env / default) ---------------
-# Dev channel is used so the fetched archive URL shows the slug.
+# Stable channel with mocked curl: the API URL shows the slug.
+# The standalone bootstrap copy keeps the checkout's own origin
+# (CI) out of the picture; only cwd / env decide.
 make_clone() { # make_clone <dir> <origin-url>
     mkdir -p "$1/sub"
     git -C "$1" init -q
     git -C "$1" remote add origin "$2"
-}
-run_bootstrap_in() { # run_bootstrap_in <dir> [args...]
-    local dir="$1"; shift
-    ( cd "$dir" && PATH="$TMP/bin:$PATH" bash "$REPO/bootstrap.sh" "$@" )
 }
 slug_case() { # slug_case <name> <dir> <expected-slug> [env...]
     local name="$1" dir="$2" expected="$3"; shift 3
     : > "$FAKE_CURL_LOG"
     out="$(env DESTDIR="$TMP/root-slug-$name" "$@" \
         bash -c 'cd "$1" && shift && PATH="'"$TMP"'/bin:$PATH" bash "$@"' \
-        _ "$dir" "$REPO/bootstrap.sh" install --channel dev --yes 2>&1)"; rc=$?
+        _ "$dir" "$TMP/standalone/bootstrap.sh" install --yes 2>&1)"; rc=$?
     check "slug $name: exit 0" test "$rc" -eq 0
-    check "slug $name: archive from $expected" \
-        grep -q "https://github.com/$expected/archive/refs/heads/main.tar.gz" \
+    check "slug $name: release resolved from $expected" \
+        grep -q "https://api.github.com/repos/$expected/releases/latest" \
         "$FAKE_CURL_LOG"
 }
 make_clone "$TMP/clone-https" "https://github.com/somefork/hello-node.git"
@@ -337,7 +413,7 @@ slug_case no-clone "$TMP/empty" "maralexofficial/hello-node"
 make_clone "$TMP/clone-garbage" "https://example.invalid/not/a/repo"
 slug_case garbage "$TMP/clone-garbage" "maralexofficial/hello-node"
 out="$(DESTDIR="$TMP/root-slug-badenv" HELLO_NODE_REPOSITORY="not a slug" \
-    run_bootstrap install --channel dev --yes 2>&1)"; rc=$?
+    run_bootstrap install --yes 2>&1)"; rc=$?
 check "slug bad env: refused" test "$rc" -ne 0
 check "slug bad env: clear error" contains "$out" "Invalid HELLO_NODE_REPOSITORY"
 check "slug bad env: nothing installed" test ! -e "$TMP/root-slug-badenv"

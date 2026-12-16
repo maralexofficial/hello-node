@@ -12,7 +12,13 @@
   silent fallback to `main` (fail closed). `--version vX.Y.Z` pins
   one exact release (also the rollback path); `--channel dev` is the
   explicit, visibly warned opt-in to the unverified `main`
-  development state. Extraction rejects absolute paths, `..`
+  development state, and it never downloads an unauthenticated
+  branch archive: it only runs inside a local git clone, pulls
+  that clone fast-forward through its origin (deploy key / SSH
+  alias from the clone, as the clone owner when the bootstrap
+  runs as root in someone else's clone) and installs from the
+  local tree. Without a clone it fails closed with clone
+  instructions. Extraction rejects absolute paths, `..`
   components and link/device entries and runs
   `tar --no-same-owner --no-same-permissions` into a fresh temp
   directory. Selection flags/environment (`HELLO_NODE_CHANNEL`,

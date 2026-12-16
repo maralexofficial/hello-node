@@ -29,8 +29,9 @@ Options:
   --help, -h  Show this help.
 
 Remote install/update goes through bootstrap.sh (latest stable
-release, SHA-256 verified; --channel dev and --version vX.Y.Z
-select other sources):
+release, SHA-256 verified; --version vX.Y.Z pins a release;
+--channel dev selects the development state from a local clone
+only, pulled through its origin):
   curl -fsSL https://github.com/maralexofficial/hello-node/releases/latest/download/bootstrap.sh | sudo bash -s -- update
   curl -fsSL https://github.com/maralexofficial/hello-node/releases/latest/download/bootstrap.sh | sudo bash -s -- update --yes
 EOF

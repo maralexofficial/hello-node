@@ -19,7 +19,8 @@ with a long-lived token, and never move a published tag.
 3. Push the release tree to `main`. A push never deploys anything:
    production installs only tagged releases through `bootstrap.sh`
    (latest stable by default, `--version vX.Y.Z` to pin/roll back,
-   `--channel dev` only as the explicit development opt-in).
+   `--channel dev` only as the explicit development opt-in from
+   a local clone, pulled through its origin).
 4. Build the artifacts and create the GitHub Release for tag
    `vX.Y.Z` (maintainer step, or `release.yml` on the tag push),
    uploading **all five** assets: `hello-node-X.Y.Z.tar.gz`,

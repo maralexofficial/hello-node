@@ -20,10 +20,16 @@
 # --version pins one exact release (also the rollback path).
 # --channel dev is the explicit opt-in to the development state on
 # main; it has no published SHA256SUMS and is labelled unverified.
+# Dev never downloads an unauthenticated branch archive (the same
+# pattern in every project, public or private repository): run
+# inside a git clone, it pulls that clone fast-forward through
+# its origin (deploy key / SSH alias) and installs from the local
+# clone tree. Without a clone it fails closed with clone
+# instructions and installs nothing.
 #
 # Selection flags/environment (HELLO_NODE_CHANNEL,
 # HELLO_NODE_VERSION) are consumed here and never forwarded, so
-# the extracted install.sh/update.sh run their local tree and
+# the payload install.sh/update.sh run their local tree and
 # cannot recurse into another download. Those scripts are
 # local-tree only; from a clone, run them directly.
 #
@@ -51,8 +57,9 @@ Usage:
   bash bootstrap.sh install [--channel stable|dev] [--version vX.Y.Z] [--yes]
   bash bootstrap.sh update  [--channel stable|dev] [--version vX.Y.Z] [--yes]
 
-Download hello-node through the release channel and run its
-installer/updater from the verified tree.
+Install/update hello-node through the release channel: stable
+runs its installer/updater from the verified release tree, dev
+from the pulled local clone tree.
 
 Source selection:
   (default)        Latest stable GitHub release, SHA-256 verified
@@ -61,8 +68,13 @@ Source selection:
                    silent fallback to main.
   --version vX.Y.Z Exactly that stable release (pin/rollback),
                    SHA-256 verified the same way.
-  --channel dev    Main branch archive, unverified. Development
-                   state only, not for production.
+  --channel dev    Development state on main, unverified, not
+                   for production. Run inside a git clone: the
+                   clone is pulled fast-forward through its
+                   origin (deploy key / SSH alias) and installed
+                   from the local tree. Without a clone this
+                   fails closed; there is no unauthenticated
+                   archive download.
   --yes, -y        Forwarded to the installer/updater: consent
                    without prompts (figlet apt install, MOTD
                    cleanup, SSH PrintLastLog drop-in).
@@ -113,8 +125,72 @@ origin_slug_in() {
     local dir="$1" origin=""
     [[ -n "$dir" && -d "$dir" ]] || return 0
     command -v git >/dev/null 2>&1 || return 0
-    origin="$(git -C "$dir" remote get-url origin 2>/dev/null)" || return 0
+    origin="$(git -c safe.directory='*' -C "$dir" \
+        remote get-url origin 2>/dev/null)" || return 0
     slug_from_origin "$origin"
+}
+
+# clone_root_in <dir>: top level of the git clone containing
+# <dir>, but only when that tree really is this project (payload
+# script, shared installer library and VERSION present) and has
+# an origin remote to pull through. Empty otherwise.
+clone_root_in() {
+    local dir="$1" root=""
+    [[ -n "$dir" && -d "$dir" ]] || return 0
+    command -v git >/dev/null 2>&1 || return 0
+    # safe.directory: the payload of this tree runs as root
+    # anyway when the operator invokes it from their clone.
+    root="$(git -c safe.directory='*' -C "$dir" \
+        rev-parse --show-toplevel 2>/dev/null)" || return 0
+    [[ -n "$root" ]] || return 0
+    git -c safe.directory="$root" -C "$root" \
+        remote get-url origin >/dev/null 2>&1 || return 0
+    if [[ -f "$root/$MODE.sh" && -f "$root/scripts/install-common.sh" \
+            && -f "$root/VERSION" ]]; then
+        printf '%s' "$root"
+    fi
+}
+
+# find_local_clone: the clone this bootstrap runs in - its own
+# directory first (the documented `cd <clone>` case), then the
+# working directory (piped bootstrap inside a clone).
+find_local_clone() {
+    local root="" script_dir=""
+    if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+        script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+        root="$(clone_root_in "$script_dir")"
+    fi
+    [[ -n "$root" ]] || root="$(clone_root_in "$PWD")"
+    printf '%s' "$root"
+}
+
+# pull_local_clone <root>: fast-forward the clone through its
+# origin (never a guessed remote, so SSH aliases and deploy keys
+# from the clone keep working). When the bootstrap runs as root
+# in a clone owned by another user, the pull runs as that owner:
+# their SSH config/keys apply and no root-owned files land in
+# their .git. Otherwise the pull runs directly.
+pull_local_clone() {
+    local root="$1" owner_uid="" owner_name="" owner_home=""
+    if [[ $EUID -eq 0 ]] && command -v runuser >/dev/null 2>&1; then
+        owner_uid="$(stat -c %u "$root" 2>/dev/null || true)"
+        if [[ -n "$owner_uid" && "$owner_uid" != "0" ]]; then
+            owner_name="$(id -un "$owner_uid" 2>/dev/null || true)"
+            owner_home="$(getent passwd "$owner_uid" 2>/dev/null \
+                | cut -d: -f6)"
+            [[ -d "$owner_home" ]] || owner_home="$root"
+            if [[ -n "$owner_name" ]]; then
+                runuser -u "$owner_name" -- \
+                    env HOME="$owner_home" \
+                        USER="$owner_name" LOGNAME="$owner_name" \
+                    git -c safe.directory="$root" -C "$root" \
+                        pull --ff-only origin main
+                return $?
+            fi
+        fi
+    fi
+    git -c safe.directory="$root" -C "$root" \
+        pull --ff-only origin main
 }
 
 resolve_repository_slug() {
@@ -134,7 +210,6 @@ resolve_repository_slug() {
 }
 
 REPOSITORY_SLUG="$(resolve_repository_slug)" || exit 1
-REPOSITORY="https://github.com/$REPOSITORY_SLUG"
 API_REPOSITORY="https://api.github.com/repos/$REPOSITORY_SLUG"
 
 # shellcheck disable=SC2317 # invoked via the EXIT trap below
@@ -204,18 +279,23 @@ case "$CHANNEL" in
     *) fail "Invalid channel: $CHANNEL (expected stable or dev)." ;;
 esac
 
-# Root is required before anything is downloaded, mirroring
+# Root is required before anything is fetched, mirroring
 # install.sh/update.sh. DESTDIR (packaging/tests) skips it, exactly
 # like the payload scripts.
 if [[ $EUID -ne 0 && -z "${DESTDIR:-}" ]]; then
     fail "Run as root: sudo bash bootstrap.sh $MODE"
 fi
 
-command -v curl >/dev/null 2>&1 || fail "curl is required for the release bootstrap."
-command -v tar >/dev/null 2>&1 || fail "tar is required for the release bootstrap."
+# Download tools are a stable-channel requirement only; the dev
+# channel pulls a local clone and needs git instead.
 if [[ "$CHANNEL" == "stable" ]]; then
+    command -v curl >/dev/null 2>&1 || fail "curl is required for the release bootstrap."
+    command -v tar >/dev/null 2>&1 || fail "tar is required for the release bootstrap."
     command -v sha256sum >/dev/null 2>&1 \
         || fail "sha256sum is required to verify the release download. Aborting, nothing installed."
+else
+    command -v git >/dev/null 2>&1 \
+        || fail "git is required for the dev channel (main is pulled into a local clone, not downloaded as an archive). Aborting, nothing installed."
 fi
 
 # download <url> <dest>: HTTPS only, redirects pinned to HTTPS.
@@ -227,21 +307,37 @@ download() {
         "$1" -o "$2"
 }
 
-# --- resolve + download the source ----------------------------------
+# --- resolve the source ----------------------------------------------
+# Stable downloads the verified release tarball; dev pulls the
+# local clone and installs from its tree. No other source exists.
 
-TEMP_DIR="$(mktemp -d)"
-mkdir -p "$TEMP_DIR/extract"
-ARCHIVE="$TEMP_DIR/hello-node.tar.gz"
+ARCHIVE=""
 TAG=""
 SOURCE_LABEL=""
+SOURCE_ROOT=""
 
 if [[ "$CHANNEL" == "dev" ]]; then
     SOURCE_LABEL="dev channel (main, development state - not a release)"
-    warn "Dev channel: downloading the main branch, unverified (no published SHA256SUMS). This is a development state, not a release; do not use it in production."
-    info "Downloading hello-node from GitHub ($SOURCE_LABEL)..."
-    download "$REPOSITORY/archive/refs/heads/main.tar.gz" "$ARCHIVE" \
-        || fail "Could not download the main branch archive. Aborting, nothing installed."
+    warn "Dev channel: unverified development state (no published SHA256SUMS), not a release; do not use it in production."
+    # No unauthenticated branch archive, ever: dev only runs
+    # from a local clone, pulled through its origin (deploy key
+    # / SSH alias from the clone, never a guessed remote).
+    SOURCE_ROOT="$(find_local_clone)"
+    if [[ -z "$SOURCE_ROOT" ]]; then
+        fail "Dev channel needs a local git clone: there is no unauthenticated archive download. Clone the repository, then run the bootstrap inside the clone:
+  git clone git@github.com:$REPOSITORY_SLUG.git
+  cd ${REPOSITORY_SLUG##*/}
+  sudo bash bootstrap.sh $MODE --channel dev
+(Use your SSH alias instead of github.com when the deploy key is bound to one; for a public repository an HTTPS clone works too.) Aborting, nothing installed."
+    fi
+    info "Updating local clone $SOURCE_ROOT through its origin (dev channel)..."
+    pull_local_clone "$SOURCE_ROOT" \
+        || fail "git pull in $SOURCE_ROOT failed (deploy key, network or local changes). Aborting, nothing installed."
+    info "Installing from the local clone tree ($SOURCE_LABEL)."
 else
+    TEMP_DIR="$(mktemp -d)"
+    mkdir -p "$TEMP_DIR/extract"
+    ARCHIVE="$TEMP_DIR/hello-node.tar.gz"
     # Resolve the release through the API so tarball and SHA256SUMS
     # always come from the same tag. Any failure is fatal: no
     # release means fail closed, never main.
@@ -289,6 +385,7 @@ else
     info "SHA-256 verified against SHA256SUMS ($TAG): $actual_sha"
 fi
 
+if [[ "$CHANNEL" == "stable" ]]; then
 # --- safe extraction (audit H-01 rules, unchanged) -------------------
 # Reject absolute paths, .. components and link/device entries
 # before extracting anything.
@@ -317,15 +414,18 @@ for candidate in "$TEMP_DIR/extract"/*/; do
 done
 [[ -n "$SOURCE_ROOT" ]] \
     || fail "Tarball does not contain a hello-node tree. Aborting, nothing installed."
+fi
 SOURCE_VERSION="$(tr -d '[:space:]' < "$SOURCE_ROOT/VERSION")"
-[[ "$SOURCE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-    || fail "Downloaded archive has no usable VERSION. Aborting, nothing installed."
+# Dev trees may carry a -dev suffix; stable payloads must match
+# the release tag exactly (checked below).
+[[ "$SOURCE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-dev)?$ ]] \
+    || fail "Source tree has no usable VERSION. Aborting, nothing installed."
 if [[ "$CHANNEL" == "stable" && "v$SOURCE_VERSION" != "$TAG" ]]; then
     fail "Release $TAG contains VERSION $SOURCE_VERSION. Refusing the mismatched release."
 fi
 info "Source: hello-node $SOURCE_VERSION ($SOURCE_LABEL)."
 
-# The extracted scripts must run their local tree: strip every
+# The payload scripts must run their local tree: strip every
 # selection variable so they cannot recurse into a new download.
 unset HELLO_NODE_CHANNEL HELLO_NODE_VERSION HELLO_NODE_REPOSITORY \
     HELLO_NODE_TARBALL_URL HELLO_NODE_TARBALL_SHA256_OVERRIDE \

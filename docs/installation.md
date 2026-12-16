@@ -10,9 +10,10 @@ extraction, checks the payload `VERSION` against the tag, extracts
 safely and runs `bash install.sh` from the verified tree. A missing
 release, a missing asset or a checksum mismatch aborts and installs
 nothing — there is never a silent fallback to `main` (fail closed).
-`--version vX.Y.Z` pins one exact release; `--channel dev`
+`--version vX.Y.Z` pins one exact release. `--channel dev`
 explicitly selects the unverified `main` development state with a
-visible warning. Environment equivalents: `HELLO_NODE_CHANNEL`,
+visible warning, but only from a local git clone (see below).
+Environment equivalents: `HELLO_NODE_CHANNEL`,
 `HELLO_NODE_VERSION`. Selection flags/environment are consumed by
 the bootstrap and never forwarded. See `docs/security.md`:
 
@@ -38,6 +39,17 @@ git clone https://github.com/maralexofficial/hello-node.git
 cd hello-node
 sudo bash install.sh
 ```
+
+The dev channel is the clone path through the bootstrap: inside
+a clone, `sudo bash bootstrap.sh install --channel dev` (or
+`update`) pulls the clone fast-forward through its origin
+(`git pull --ff-only origin main`, so a deploy key or SSH alias
+bound to the clone keeps working) and then installs from the
+local tree. Dev never downloads an unauthenticated branch
+archive; without a surrounding clone it aborts with clone
+instructions and installs nothing. The download tools (`curl`,
+`tar`, `sha256sum`) are required for the stable channel only;
+dev needs `git`.
 
 The installer:
 
@@ -98,7 +110,10 @@ sudo bash update.sh
 The update one-liner uses the same release-channel bootstrap as the
 installer and updates to the latest stable release.
 `bash bootstrap.sh update --version vX.Y.Z` pins one exact release —
-that is also the rollback path. `bash install.sh`/`bash update.sh`
+that is also the rollback path. Inside a clone,
+`sudo bash bootstrap.sh update --channel dev` pulls the clone
+through its origin first and updates from the local tree (the
+development state, not for production). `bash install.sh`/`bash update.sh`
 themselves are local-tree payload scripts: they never download
 anything and refuse to run without their tree.
 

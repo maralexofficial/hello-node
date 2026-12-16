@@ -59,9 +59,13 @@ One-liner — `bootstrap.sh` is a release asset and the one
 release-channel mechanism: it resolves the latest stable GitHub
 release, verifies the tarball against the release `SHA256SUMS`
 before extraction, and installs from the verified tree (see
-`docs/security.md`). `--version vX.Y.Z` pins one exact release,
+`docs/security.md`). `--version vX.Y.Z` pins one exact release.
 `--channel dev` explicitly selects the unverified `main`
-development state:
+development state, but only from a local git clone: run inside
+the clone, the bootstrap pulls it fast-forward through its
+origin and installs from the local tree; without a clone it
+fails closed with clone instructions. There is no
+unauthenticated branch-archive download:
 
 ```bash
 curl -fsSL https://github.com/maralexofficial/hello-node/releases/latest/download/bootstrap.sh | sudo bash -s -- install
