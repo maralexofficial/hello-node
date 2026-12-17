@@ -50,15 +50,10 @@ export HN_YES
 # there is nothing safe to run. Downloading is bootstrap.sh's job
 # (release channel, checksum-verified), never this script's.
 hn_script_dir=""
-if [ -f "$0" ] && hn_dir="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"; then
-    hn_script_dir="$hn_dir"
-fi
-if [ -z "$hn_script_dir" ] || \
-        [ ! -f "$hn_script_dir/scripts/install-common.sh" ]; then
-    printf '%s\n' \
-        "ERROR: $0 has no hello-node tree next to it; refusing to download anything." \
-        "Use the release bootstrap instead:" \
-        "  curl -fsSL https://github.com/maralexofficial/hello-node/releases/latest/download/bootstrap.sh | sudo bash -s -- update" >&2
+[ -f "$0" ] && hn_script_dir="$(cd "$(dirname "$0")" 2>/dev/null && pwd)" || true
+if [ -z "$hn_script_dir" ] || [ ! -f "$hn_script_dir/scripts/install-common.sh" ]; then
+    printf 'ERROR: %s has no hello-node tree next to it; refusing to download anything.\n' "$0" >&2
+    printf 'Use the release bootstrap instead:\n  curl -fsSL https://github.com/maralexofficial/hello-node/releases/latest/download/bootstrap.sh | sudo bash -s -- update\n' >&2
     exit 1
 fi
 
@@ -70,11 +65,5 @@ hn_require_valid_marker
 printf 'Updating hello-node to %s (config is preserved)...\n' \
     "$(cat "$HN_SRC_DIR/VERSION")"
 hn_backup_before_update
-hn_install_files
-hn_install_config_if_missing
-hn_maybe_install_figlet
-hn_maybe_cleanup_system_motd
-hn_maybe_disable_ssh_lastlog
-hn_generate_banner
-hn_enable_timer
+hn_install_payload
 printf 'Update done.\n'

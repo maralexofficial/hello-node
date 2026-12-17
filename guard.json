@@ -1,9 +1,1 @@
-{
-  "allowlist": [],
-  "duplicate_fail_blocks": 5,
-  "duplicate_window": 8,
-  "fail_lines": 700,
-  "ignore": [],
-  "todo_limit": null,
-  "warn_lines": 400
-}
+{"allowlist":[{"expires":"2027-12-17","path":"bootstrap.sh","reason":"Single-file release entrypoint, must stay standalone (project rule 2026-12-17)"},{"expires":"2027-12-17","path":"install.sh","reason":"Single-file installer entrypoint (project rule 2026-12-17)"},{"expires":"2027-12-17","path":"update.sh","reason":"Single-file installer entrypoint (project rule 2026-12-17)"}],"duplicate_fail_blocks":5,"duplicate_window":8,"fail_lines":400,"ignore":[],"todo_limit":null,"warn_lines":250}

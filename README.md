@@ -158,7 +158,7 @@ created one; `--purge` deletes those backups and removes the drop-in.
 ```bash
 bash tests/run-tests.sh
 python3 scripts/guard.py .
-shellcheck -x install.sh update.sh uninstall.sh scripts/install-common.sh scripts/install-motd.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh tests/bootstrap-tests.sh tests/collector-tests.sh tests/hardening-tests.sh
+shellcheck -x install.sh update.sh uninstall.sh scripts/install-common.sh scripts/install-backup.sh scripts/install-motd.sh scripts/install-sshd.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh tests/bootstrap-tests.sh tests/collector-tests.sh tests/hardening-tests.sh
 ```
 
 Demo rendering with fake data:

@@ -8,6 +8,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Code guard thresholds lowered to warn 250 / fail 400 lines
+  (bootstrap/install/update entrypoints allowlisted). Installer
+  and test files split by responsibility (`install-backup.sh`,
+  `install-sshd.sh`, themed test modules); behavior unchanged.
+
 - Bootstrap `--channel dev` no longer downloads an
   unauthenticated `main` branch archive. It runs inside a local
   git clone, pulls that clone fast-forward through its origin

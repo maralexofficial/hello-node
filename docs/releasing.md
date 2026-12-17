@@ -14,7 +14,7 @@ with a long-lived token, and never move a published tag.
    bash tests/run-tests.sh
    bash tests/bootstrap-tests.sh
    python3 scripts/guard.py .
-   shellcheck -x bootstrap.sh install.sh update.sh uninstall.sh scripts/install-common.sh scripts/install-motd.sh scripts/build-release.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh tests/bootstrap-tests.sh tests/collector-tests.sh tests/hardening-tests.sh tests/installer-tests.sh tests/correctness-tests.sh tests/fixture-tests.sh
+   shellcheck -x bootstrap.sh install.sh update.sh uninstall.sh scripts/install-common.sh scripts/install-backup.sh scripts/install-motd.sh scripts/install-sshd.sh scripts/build-release.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh tests/bootstrap-tests.sh tests/collector-tests.sh tests/hardening-tests.sh tests/installer-tests.sh tests/correctness-tests.sh tests/fixture-tests.sh tests/banner-tests.sh tests/identity-tests.sh tests/installer-motd-tests.sh tests/installer-sshd-tests.sh tests/bootstrap-failclosed-tests.sh tests/bootstrap-dev-tests.sh
    ```
 3. Push the release tree to `main`. A push never deploys anything:
    production installs only tagged releases through `bootstrap.sh`
