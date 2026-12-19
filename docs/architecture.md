@@ -26,7 +26,7 @@ coreutils/util-linux specifics are assumed (e.g. `date -d`,
 | `src/lib/identity.sh` | Login user from TTY owner, previous login from wtmp |
 | `src/lib/pinboard.sh` | Pinboard: SSH security, thresholds, certificates, backup |
 | `src/lib/menu.sh` | Interactive TTY menu |
-| `motd/50-hello-node` | `/etc/update-motd.d/` entry point |
+| `profile/hello-node.sh` | `/etc/profile.d/` login snippet: renders once in interactive login shells (real TTY, `MENU_USER` gate) |
 | `systemd/hello-node-collect.*` | Collector service + timer (~20 min) |
 
 ## Data flow
@@ -39,7 +39,17 @@ coreutils/util-linux specifics are assumed (e.g. `date -d`,
    logins. For the latter the collector caches bounded events
    (`epoch:user`, last 30 days, max 1000) plus a status flag, because
    only root can reliably read the ssh journal.
-2. At login, `/etc/update-motd.d/50-hello-node` runs the renderer.
+2. At login, the `/etc/profile.d/hello-node.sh` snippet runs the
+   renderer in interactive login shells on a real TTY (once per
+   session, only for `MENU_USER` when configured; scp/rsync and
+   other non-interactive sessions never render). The render used
+   to live in `/etc/update-motd.d/`, but `pam_motd` runs before
+   sshd allocates the pty and with an empty environment, so the
+   terminal width is unknowable there and wide terminals fell
+   back to 80 columns (single-column layout). In the login shell
+   the width is known. Install/update migrate the legacy
+   `/etc/update-motd.d/50-hello-node` entry away (backed up with
+   a manifest) so nothing renders twice.
 3. The renderer reads config + cache and collects only cheap live
    values (uptime, load, memory, disk, sessions, previous login from
    wtmp). It never runs `journalctl`, `systemctl`, or `find`; the

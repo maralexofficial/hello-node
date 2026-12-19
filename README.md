@@ -48,7 +48,7 @@ example configs (including a Maralex-branded one) are only examples.
 
 ## Requirements
 
-- Debian or Ubuntu with `/etc/update-motd.d/` (other distros may work)
+- Debian or Ubuntu with `/etc/profile.d/` login snippets (other distros may work)
 - Bash, coreutils, `free`, `df`; optional: Docker, systemd, OpenSSL,
   figlet (only for the `HEADER_FONT` banner; the installer offers to
   install it when a font is configured)
@@ -109,9 +109,9 @@ All installer scripts document their flags via `--help`.
 | --- | --- |
 | `/etc/hello-node/config` | Per-server configuration |
 | `/usr/lib/hello-node/` | Program and modules |
-| `/usr/bin/hello-node` | MOTD renderer (symlink into `/usr/lib/hello-node/`) |
+| `/usr/bin/hello-node` | Login renderer (symlink into `/usr/lib/hello-node/`) |
 | `/usr/bin/hello-node-collect` | Status cache collector (symlink) |
-| `/etc/update-motd.d/50-hello-node` | MOTD entry point |
+| `/etc/profile.d/hello-node.sh` | Login snippet: renders once in interactive login shells (real TTY, `MENU_USER` gate) |
 | `/var/cache/hello-node/status` | Status cache (written by timer) |
 | `/var/cache/hello-node/banner` (+ `.fingerprint`) | Cached figlet banner |
 | `/etc/hello-node/.hello-node-owned` | Ownership marker (uninstall/update guard) |
@@ -148,7 +148,10 @@ sudo bash uninstall.sh --yes     # also restore MOTD entries, remove SSH drop-in
 sudo bash uninstall.sh --purge   # also removes the configuration
 ```
 
-Uninstall requires the ownership marker and typing `REMOVE`. If the
+Uninstall requires the ownership marker and typing `REMOVE`. It
+removes the profile.d login snippet (kept and noted instead when
+the admin modified it; the legacy `/etc/update-motd.d/` entry is
+never restored automatically). If the
 installer backed up Debian MOTD entries, uninstall offers to restore
 them, and offers to remove the SSH `PrintLastLog` drop-in if it
 created one; `--purge` deletes those backups and removes the drop-in.
@@ -158,7 +161,7 @@ created one; `--purge` deletes those backups and removes the drop-in.
 ```bash
 bash tests/run-tests.sh
 python3 scripts/guard.py .
-shellcheck -x install.sh update.sh uninstall.sh scripts/install-common.sh scripts/install-backup.sh scripts/install-motd.sh scripts/install-sshd.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh tests/bootstrap-tests.sh tests/collector-tests.sh tests/hardening-tests.sh
+shellcheck -x install.sh update.sh uninstall.sh scripts/install-common.sh scripts/install-backup.sh scripts/install-motd.sh scripts/install-sshd.sh scripts/install-profile.sh profile/hello-node.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh tests/bootstrap-tests.sh tests/collector-tests.sh tests/hardening-tests.sh
 ```
 
 Demo rendering with fake data:

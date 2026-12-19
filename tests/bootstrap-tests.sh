@@ -161,8 +161,8 @@ check "legacy override env: migration message" \
 export DESTDIR="$TMP/root-stable"
 out="$(run_bootstrap install --channel stable --yes 2>&1)"; rc=$?
 check "stable install: exit 0" test "$rc" -eq 0
-check "stable install: motd entry" \
-    test -x "$DESTDIR/etc/update-motd.d/50-hello-node"
+check "stable install: profile snippet" \
+    test -f "$DESTDIR/etc/profile.d/hello-node.sh"
 check "stable install: config created" \
     test -f "$DESTDIR/etc/hello-node/config"
 check "stable install: installed VERSION matches" \

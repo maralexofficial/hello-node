@@ -27,7 +27,8 @@ SHOW_LAST_LOGIN=true
 SHOW_PINBOARD=true
 SHOW_MENU=true
 MENU_TIMEOUT=10
-# MENU_USER="demo"                 # menu only for this user (empty = any TTY user)
+# MENU_USER="demo"                 # login render + menu only for this user
+#                                  # (empty = every interactive login user)
 
 # --- Resource thresholds (percent) ------------------------------------------
 DISK_WARN_PERCENT=80

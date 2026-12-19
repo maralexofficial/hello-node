@@ -55,7 +55,7 @@ fi
 allowlist=(
     bootstrap.sh install.sh update.sh uninstall.sh
     VERSION CHANGELOG.md README.md LICENSE guard.json .gitignore
-    config docs motd scripts src systemd tests
+    config docs profile scripts src systemd tests
 )
 for path in "${allowlist[@]}"; do
     if [ ! -e "$path" ]; then
@@ -89,7 +89,7 @@ rm -rf "$stage/$root/scripts/__pycache__" "$stage/$root/dist"
 find "$stage/$root" -type d -exec chmod 755 {} +
 find "$stage/$root" -type f -exec chmod 644 {} +
 for script in bootstrap.sh install.sh update.sh uninstall.sh \
-    motd/50-hello-node src/hello-node src/hello-node-collect \
+    src/hello-node src/hello-node-collect \
     scripts/build-release.sh; do
     chmod 755 "$stage/$root/$script"
 done

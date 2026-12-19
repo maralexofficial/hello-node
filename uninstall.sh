@@ -10,8 +10,11 @@ hn_uninstall_usage() {
     cat <<'EOF'
 Usage: sudo bash uninstall.sh [--yes] [--purge] [--help]
 
-Removes hello-node (MOTD entry, collector, systemd units, program
-files). Refuses to run without the ownership marker and requires
+Removes hello-node (profile.d login snippet, collector, systemd
+units, program files). A snippet modified by the admin is kept
+and noted; the legacy /etc/update-motd.d/50-hello-node entry of
+a pre-migration installation is removed as well (hello-node's
+own only, never restored). Refuses to run without the ownership marker and requires
 typing REMOVE to confirm. If the installer backed up existing Debian
 MOTD entries (10-uname, /etc/motd, /etc/motd.static), uninstall
 offers to restore them.
@@ -60,7 +63,7 @@ for hn_path in "$HN_LIB_DEST" "$HN_DEST/var/cache/hello-node" "$HN_ETC_DEST"; do
     fi
 done
 
-printf 'This removes hello-node (MOTD, collector, systemd units).\n'
+printf 'This removes hello-node (login snippet, collector, systemd units).\n'
 printf 'Type REMOVE to confirm: '
 read -r answer || answer=""
 if [ "$answer" != "REMOVE" ]; then
@@ -71,7 +74,8 @@ fi
 if [ -z "$HN_DEST" ] && command -v systemctl >/dev/null 2>&1; then
     systemctl disable --now hello-node-collect.timer 2>/dev/null || true
 fi
-hn_safe_remove_file "$HN_MOTD_DEST/50-hello-node"
+hn_remove_profile_snippet
+hn_remove_legacy_motd_entry
 hn_safe_remove_file "$HN_SYSTEMD_DEST/hello-node-collect.service"
 hn_safe_remove_file "$HN_SYSTEMD_DEST/hello-node-collect.timer"
 hn_safe_remove_file "$HN_BIN_DEST/hello-node"

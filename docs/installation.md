@@ -55,7 +55,18 @@ The installer:
 
 - copies program and modules to `/usr/lib/hello-node/`,
 - links `/usr/bin/hello-node` and `/usr/bin/hello-node-collect`,
-- installs `/etc/update-motd.d/50-hello-node`,
+- installs `/etc/profile.d/hello-node.sh`, the login snippet that
+  renders hello-node once in interactive login shells on a real
+  TTY (only for `MENU_USER` when configured; empty = every login
+  user; scp/rsync and non-interactive sessions never render).
+  The render deliberately does not live in `/etc/update-motd.d/`:
+  `pam_motd` runs before sshd allocates the pty and with an empty
+  environment, so the terminal width cannot be detected there,
+- migrates a legacy `/etc/update-motd.d/50-hello-node` entry from
+  an older installation away: hello-node's own entry is moved to
+  `/etc/hello-node/backups/motd-entry-YYYYMMDD-HHMMSS/` with a
+  manifest (pruned to the newest 5), so nothing renders twice. A
+  foreign file at that path is left alone and noted instead,
 - creates `/etc/hello-node/config` from the generic example (only if missing),
 - writes the ownership marker `/etc/hello-node/.hello-node-owned`
   (verified by content and owner on update/uninstall),
@@ -120,7 +131,8 @@ anything and refuse to run without their tree.
 Updates preserve the existing configuration. The ownership marker must
 exist; otherwise run the installer first. Before anything is
 overwritten, the current configuration and installed files (program,
-modules, MOTD entry, systemd units) are backed up to
+modules, profile.d snippet, legacy MOTD entry if present,
+ systemd units) are backed up to
 `/etc/hello-node/backups/update-YYYYMMDD-HHMMSS/` and the backup path
 is printed, so a bad update can be rolled back by copying files back.
 Backups (update, MOTD cleanup, foreign files) are pruned to the
@@ -139,7 +151,15 @@ sudo bash uninstall.sh --purge   # removes the configuration too
 ```
 
 Uninstall refuses to run without the ownership marker and requires typing
-`REMOVE`. If the installer backed up Debian MOTD entries, uninstall
+`REMOVE`. It removes the `/etc/profile.d/hello-node.sh` snippet
+(verified against the manifest hash recorded at install time; a
+snippet the admin modified is kept and noted instead of silently
+deleted) and, for a pre-migration installation, hello-node's own
+legacy `/etc/update-motd.d/50-hello-node` entry. The legacy entry
+is never restored automatically — it would render without the
+program files; its migration backup under
+`/etc/hello-node/backups/motd-entry-*/` stays for a manual
+rollback and is removed by `--purge` with the other backups. If the installer backed up Debian MOTD entries, uninstall
 asks whether to restore them (`10-uname` back with its original
 permissions, `/etc/motd` and `/etc/motd.static` content back).
 Content that changed since the backup is kept as-is (and the backup

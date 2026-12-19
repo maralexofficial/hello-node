@@ -19,7 +19,7 @@ SHOW_LAST_LOGIN=true
 SHOW_PINBOARD=true
 SHOW_MENU=true
 MENU_TIMEOUT=10
-# MENU_USER="your-user"
+# MENU_USER="your-user"            # login render + menu only for this user (empty = all)
 
 DISK_WARN_PERCENT=80
 DISK_CRIT_PERCENT=90

@@ -9,9 +9,13 @@ HN_LIB_DEST="$HN_DEST/usr/lib/hello-node"
 HN_BIN_DEST="$HN_DEST/usr/bin"
 HN_ETC_DEST="$HN_DEST/etc/hello-node"
 HN_MOTD_DEST="$HN_DEST/etc/update-motd.d"
+HN_LEGACY_MOTD_ENTRY="$HN_MOTD_DEST/50-hello-node"
+HN_PROFILE_DEST="$HN_DEST/etc/profile.d"
+HN_PROFILE_SNIPPET="$HN_PROFILE_DEST/hello-node.sh"
 HN_SYSTEMD_DEST="$HN_DEST/etc/systemd/system"
 HN_MARKER="$HN_ETC_DEST/.hello-node-owned"
 HN_BACKUP_ROOT="$HN_ETC_DEST/backups"
+HN_PROFILE_MANIFEST="$HN_BACKUP_ROOT/profile-snippet.manifest"
 HN_MOTD_FILE="$HN_DEST/etc/motd"
 HN_MOTD_STATIC_FILE="$HN_DEST/etc/motd.static"
 HN_SSHD_CONFIG_D="$HN_DEST/etc/ssh/sshd_config.d"
@@ -61,7 +65,7 @@ hn_install_files() {
     hn_ensure_safe_dir "$HN_BIN_DEST" 755 || return 1
     hn_ensure_safe_dir "$HN_ETC_DEST" 755 || return 1
     hn_ensure_safe_dir "$HN_BACKUP_ROOT" 700 || return 1
-    hn_ensure_safe_dir "$HN_MOTD_DEST" 755 || return 1
+    hn_ensure_safe_dir "$HN_PROFILE_DEST" 755 || return 1
     hn_ensure_safe_dir "$HN_SYSTEMD_DEST" 755 || return 1
     hn_ensure_safe_dir "$HN_DEST/var/cache/hello-node" 755 || return 1
     for lib in "$HN_SRC_DIR"/src/lib/*.sh; do
@@ -79,8 +83,13 @@ hn_install_files() {
     ln -s ../lib/hello-node/hello-node "$HN_BIN_DEST/hello-node"
     ln -s ../lib/hello-node/hello-node-collect \
         "$HN_BIN_DEST/hello-node-collect"
-    hn_safe_copy_file "$HN_SRC_DIR/motd/50-hello-node" \
-        "$HN_MOTD_DEST/50-hello-node" 755 || return 1
+    # Login render via profile.d (interactive shells know the
+    # terminal width; pam_motd runs before the pty exists).
+    hn_safe_copy_file "$HN_SRC_DIR/profile/hello-node.sh" \
+        "$HN_PROFILE_SNIPPET" 644 || return 1
+    printf 'path=%s\nsha256=%s\n' "$HN_PROFILE_SNIPPET" \
+        "$(sha256sum "$HN_PROFILE_SNIPPET" | cut -d' ' -f1)" | \
+        hn_atomic_write "$HN_PROFILE_MANIFEST" 600 || return 1
     hn_safe_copy_file "$HN_SRC_DIR/systemd/hello-node-collect.service" \
         "$HN_SYSTEMD_DEST/hello-node-collect.service" 644 || return 1
     hn_safe_copy_file "$HN_SRC_DIR/systemd/hello-node-collect.timer" \
@@ -209,6 +218,7 @@ hn_ask_yes() {
 # prompts for figlet/MOTD/SSH drop-in, banner, timer).
 hn_install_payload() {
     hn_install_files
+    hn_migrate_legacy_motd_entry
     hn_install_config_if_missing
     hn_maybe_install_figlet
     hn_maybe_cleanup_system_motd
@@ -223,5 +233,7 @@ hn_install_payload() {
 . "$HN_SRC_DIR/scripts/install-backup.sh"
 # shellcheck source=scripts/install-motd.sh
 . "$HN_SRC_DIR/scripts/install-motd.sh"
+# shellcheck source=scripts/install-profile.sh
+. "$HN_SRC_DIR/scripts/install-profile.sh"
 # shellcheck source=scripts/install-sshd.sh
 . "$HN_SRC_DIR/scripts/install-sshd.sh"

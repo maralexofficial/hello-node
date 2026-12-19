@@ -14,7 +14,7 @@ git_test -C "$TMP/dev-origin" init -q -b main
 git_test -C "$TMP/dev-origin" add -A
 git_test -C "$TMP/dev-origin" commit -qm initial
 git_test clone -q "$TMP/dev-origin" "$TMP/dev-clone"
-printf '# dev-pull-marker-1\n' >> "$TMP/dev-origin/motd/50-hello-node"
+printf '# dev-pull-marker-1\n' >> "$TMP/dev-origin/profile/hello-node.sh"
 git_test -C "$TMP/dev-origin" commit -qam marker-1
 
 : > "$FAKE_CURL_LOG"
@@ -27,14 +27,14 @@ check "dev clone install: unverified warning" \
 check "dev clone install: pulled through origin" \
     contains "$out" "Updating local clone $TMP/dev-clone through its origin"
 check "dev clone install: pulled commit in clone" \
-    grep -q dev-pull-marker-1 "$TMP/dev-clone/motd/50-hello-node"
+    grep -q dev-pull-marker-1 "$TMP/dev-clone/profile/hello-node.sh"
 check "dev clone install: installed from pulled tree" \
-    grep -q dev-pull-marker-1 "$DESTDIR/etc/update-motd.d/50-hello-node"
+    grep -q dev-pull-marker-1 "$DESTDIR/etc/profile.d/hello-node.sh"
 check "dev clone install: nothing downloaded" test ! -s "$FAKE_CURL_LOG"
 unset DESTDIR
 
 # Piped bootstrap inside a clone subdir finds the clone via cwd.
-printf '# dev-pull-marker-2\n' >> "$TMP/dev-origin/motd/50-hello-node"
+printf '# dev-pull-marker-2\n' >> "$TMP/dev-origin/profile/hello-node.sh"
 git_test -C "$TMP/dev-origin" commit -qam marker-2
 mkdir -p "$TMP/dev-clone/sub"
 export DESTDIR="$TMP/root-dev-piped"
@@ -43,7 +43,7 @@ out="$(cd "$TMP/dev-clone/sub" && PATH="$TMP/bin:$PATH" \
     < "$TMP/standalone/bootstrap.sh" 2>&1)"; rc=$?
 check "dev piped in clone: exit 0" test "$rc" -eq 0
 check "dev piped in clone: installed from pulled tree" \
-    grep -q dev-pull-marker-2 "$DESTDIR/etc/update-motd.d/50-hello-node"
+    grep -q dev-pull-marker-2 "$DESTDIR/etc/profile.d/hello-node.sh"
 check "dev piped in clone: nothing downloaded" test ! -s "$FAKE_CURL_LOG"
 unset DESTDIR
 
@@ -55,7 +55,7 @@ if [ "$(id -u)" -eq 0 ] && command -v runuser >/dev/null 2>&1 \
     # The local-path origin is owned by the clone owner too, as
     # a real SSH origin would not be a local repository at all.
     chown -R nobody "$TMP/dev-clone" "$TMP/dev-origin"
-    printf '# dev-pull-marker-3\n' >> "$TMP/dev-origin/motd/50-hello-node"
+    printf '# dev-pull-marker-3\n' >> "$TMP/dev-origin/profile/hello-node.sh"
     runuser -u nobody -- env HOME="$TMP/dev-origin" \
         git -c user.name=test -c user.email=test@example.invalid \
         -C "$TMP/dev-origin" commit -qam marker-3
@@ -65,7 +65,7 @@ if [ "$(id -u)" -eq 0 ] && command -v runuser >/dev/null 2>&1 \
         bash "$TMP/dev-clone/bootstrap.sh" install --channel dev --yes 2>&1)"; rc=$?
     check "dev owner pull: exit 0" test "$rc" -eq 0
     check "dev owner pull: installed from pulled tree" \
-        grep -q dev-pull-marker-3 "$DESTDIR/etc/update-motd.d/50-hello-node"
+        grep -q dev-pull-marker-3 "$DESTDIR/etc/profile.d/hello-node.sh"
     check "dev owner pull: FETCH_HEAD owned by clone owner" \
         test "$(stat -c %U "$TMP/dev-clone/.git/FETCH_HEAD")" = "nobody"
     unset DESTDIR

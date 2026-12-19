@@ -40,7 +40,8 @@ hn_backup_foreign_install_files() {
     local target found=0 stamp dir name
     for target in "$HN_BIN_DEST/hello-node" \
             "$HN_BIN_DEST/hello-node-collect" "$HN_LIB_DEST" \
-            "$HN_MOTD_DEST/50-hello-node" \
+            "$HN_LEGACY_MOTD_ENTRY" \
+            "$HN_PROFILE_SNIPPET" \
             "$HN_SYSTEMD_DEST/hello-node-collect.service" \
             "$HN_SYSTEMD_DEST/hello-node-collect.timer" "$HN_MARKER"; do
         if [ -e "$target" ] || [ -L "$target" ]; then
@@ -57,7 +58,8 @@ hn_backup_foreign_install_files() {
     hn_ensure_safe_dir "$dir" 700 || return 1
     for target in "$HN_BIN_DEST/hello-node" \
             "$HN_BIN_DEST/hello-node-collect" "$HN_LIB_DEST" \
-            "$HN_MOTD_DEST/50-hello-node" \
+            "$HN_LEGACY_MOTD_ENTRY" \
+            "$HN_PROFILE_SNIPPET" \
             "$HN_SYSTEMD_DEST/hello-node-collect.service" \
             "$HN_SYSTEMD_DEST/hello-node-collect.timer" "$HN_MARKER"; do
         [ -e "$target" ] || [ -L "$target" ] || continue
@@ -84,8 +86,11 @@ hn_backup_before_update() {
     if [ -d "$HN_LIB_DEST" ] && [ ! -L "$HN_LIB_DEST" ]; then
         cp -a "$HN_LIB_DEST" "$dir/lib"
     fi
-    if [ -e "$HN_MOTD_DEST/50-hello-node" ]; then
-        cp -a "$HN_MOTD_DEST/50-hello-node" "$dir/50-hello-node"
+    if [ -e "$HN_LEGACY_MOTD_ENTRY" ]; then
+        cp -a "$HN_LEGACY_MOTD_ENTRY" "$dir/50-hello-node"
+    fi
+    if [ -e "$HN_PROFILE_SNIPPET" ]; then
+        cp -a "$HN_PROFILE_SNIPPET" "$dir/profile-hello-node.sh"
     fi
     hn_ensure_safe_dir "$dir/systemd" 700 || return 1
     for unit in hello-node-collect.service hello-node-collect.timer; do

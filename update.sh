@@ -14,7 +14,10 @@ hn_update_usage() {
     cat <<'EOF'
 Usage: sudo bash update.sh [--yes] [--help]
 
-Updates an existing hello-node installation. The configuration in
+Updates an existing hello-node installation. The legacy
+/etc/update-motd.d/50-hello-node entry is migrated away (backed
+up with a manifest); the login render runs from
+/etc/profile.d/hello-node.sh. The configuration in
 /etc/hello-node/config is preserved. Before anything is overwritten,
 the current config and installed files are backed up to
 /etc/hello-node/backups/update-YYYYMMDD-HHMMSS/ and the backup path

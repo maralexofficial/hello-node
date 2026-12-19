@@ -8,15 +8,28 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Two-column layout under `pam_motd`: terminal width detection
-  chain is now controlling terminal, `SSH_TTY` (strictly
-  validated device shape, owner-checked), all ancestor fds
-  (sshd holds the login pty on higher fds, its stdio is the
-  network socket), a scan of `/dev/pts` for the newest own
-  session, then `COLUMNS`/`tput`/80. Previously the width fell
-  back to 80 and wide terminals rendered single-column with
-  the pinboard below. Only `stty size` is ever run on a device;
-  foreign terminals are never probed.
+- Two-column layout at login: the render moved from
+  `/etc/update-motd.d/` (`pam_motd`) to an
+  `/etc/profile.d/hello-node.sh` login snippet. Proven on a live
+  host: `pam_motd` runs before sshd allocates the pty and with
+  an empty environment, so no terminal width exists there and
+  wide terminals fell back to 80 columns (single-column,
+  pinboard below) no matter the detection chain. Interactive
+  login shells know the width. The snippet renders once per
+  session on a real TTY only (scp/rsync and non-interactive
+  sessions never render) and only for `MENU_USER` when
+  configured (empty = every login user; previously `MENU_USER`
+  gated only the menu). Install/update migrate the legacy
+  `/etc/update-motd.d/50-hello-node` entry away (hello-node's
+  own only, backed up with a manifest under
+  `/etc/hello-node/backups/motd-entry-*/`) so nothing renders
+  twice; a foreign file there is left alone and noted.
+  Uninstall removes the snippet (manifest-hash verified;
+  admin-modified snippets are kept and noted) and never
+  restores the legacy entry automatically. Width detection
+  chain stays: controlling terminal, `SSH_TTY` (strictly
+  validated, owner-checked), ancestor fds, `/dev/pts` scan for
+  the newest own session, then `COLUMNS`/`tput`/80.
 - Banner keeps a one-column margin on the aligned edge so
   figlet glyphs starting in column 0 no longer look clipped
   against the terminal window edge.

@@ -24,7 +24,7 @@ With `HEADER_FONT` set, the banner is rendered by
 [figlet](https://www.figlet.org/) **once** — at install/update time and
 by the collector timer — and cached in `/var/cache/hello-node/banner`
 (with a fingerprint of font + text next to it, so changing either
-regenerates it). The MOTD itself only reads the cache and never runs
+regenerates it). The login render itself only reads the cache and never runs
 figlet at login. If figlet is not installed or the font is unknown, the
 header silently falls back to the plain `HEADER_TEXT`. Invalid font
 names (anything outside `A-Za-z0-9_-`, a leading `-`/`_`, or longer
@@ -45,7 +45,7 @@ Boolean keys accept `true`, `yes`, `1` or `on`; anything else is false.
 | `SHOW_PINBOARD` | `true` | Right-hand pinboard column |
 | `SHOW_MENU` | `true` | Interactive menu on a real TTY |
 | `MENU_TIMEOUT` | `10` | Seconds to answer the menu prompt |
-| `MENU_USER` | empty | Menu only for this user, matched against the TTY owner (empty = any TTY user) |
+| `MENU_USER` | empty | Login render + menu only for this user (empty = every interactive login user) |
 
 ## Thresholds (percent)
 
@@ -74,18 +74,23 @@ no network access is involved.
 
 The banner is rendered full-width above the two columns; the
 columns span the whole terminal width (left column ~55%, pinboard
-right). Terminal width is detected from the controlling terminal
-(`stty size` on `/dev/tty`), then from the login pty held by an
-ancestor process (pam_motd may run without a controlling
-terminal, with stdout piped and `COLUMNS` unset), then
-`COLUMNS`, then `tput cols`, falling back to 80.
+right). The render runs from the `/etc/profile.d/hello-node.sh`
+login snippet in interactive login shells, where the terminal
+size is known (`pam_motd` runs before sshd allocates the pty and
+with an empty environment, so no width exists there). Terminal
+width is detected from the controlling terminal (`stty size` on
+`/dev/tty`), then `SSH_TTY`, then the login pty held by an
+ancestor process, then a scan of `/dev/pts` for the newest own
+session, then `COLUMNS`, then `tput cols`, falling back to 80.
 
 ## Identity and last login
 
 The login user is derived from the owner of the controlling terminal
 device (falling back to `who am i` / `logname` from utmp, then the real
-uid) — never from the `USER` environment variable, which is unset or
-`root` under pam_motd and spoofable. The previous login (the current
+uid) — never from the `USER` environment variable, which is
+spoofable. The profile.d snippet gates the render on `MENU_USER`
+by reading it from the config as data and comparing it with
+`id -un`. The previous login (the current
 session is skipped) is read from wtmp via `last`; with no earlier entry
 the pinboard shows "first login". Failed SSH logins since then are
 counted from collector-cached journal events for that user (the
@@ -101,7 +106,7 @@ to the left column.
 `HELLO_NODE_LIB`, `HELLO_NODE_DEMO=1` (fake data) and
 `HELLO_NODE_FORCE_COLOR=1` are honored for non-root users and when
 `HELLO_NODE_ALLOW_OVERRIDES=1` is set explicitly. Running as root
-(renderer under pam_motd, collector timer) they are ignored unless
+(root login render, collector timer) they are ignored unless
 explicitly allowed, so login output cannot be redirected or faked
 through the environment. Numeric values are range-checked;
 out-of-range values fall back to the documented defaults.

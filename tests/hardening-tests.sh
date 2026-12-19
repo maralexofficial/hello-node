@@ -62,9 +62,11 @@ check "symlink: cache dir target gets no status file" \
 # --- Foreign files are backed up on install, marker verified (M-07) ----------
 export DESTDIR="$TMP/hard2"
 mkdir -p "$DESTDIR/usr/bin" "$DESTDIR/etc/update-motd.d" \
-    "$DESTDIR/etc/systemd/system" "$DESTDIR/etc/hello-node"
+    "$DESTDIR/etc/profile.d" "$DESTDIR/etc/systemd/system" \
+    "$DESTDIR/etc/hello-node"
 printf 'foreign-binary\n' > "$DESTDIR/usr/bin/hello-node"
 printf 'foreign-motd\n' > "$DESTDIR/etc/update-motd.d/50-hello-node"
+printf 'foreign-profile\n' > "$DESTDIR/etc/profile.d/hello-node.sh"
 printf 'foreign-unit\n' > "$DESTDIR/etc/systemd/system/hello-node-collect.service"
 printf 'not-hello-node\n' > "$DESTDIR/etc/hello-node/.hello-node-owned"
 out="$(bash install.sh --yes 2>/dev/null)"
@@ -79,6 +81,11 @@ check "foreign: binary content preserved in backup" \
     grep -rq 'foreign-binary' "$foreign_dir"
 check "foreign: motd content preserved in backup" \
     grep -rq 'foreign-motd' "$foreign_dir"
+check "foreign: profile content preserved in backup" \
+    grep -rq 'foreign-profile' "$foreign_dir"
+check "foreign: profile snippet replaced by ours" \
+    grep -q 'HELLO_NODE_PROFILE_RENDERED' \
+    "$DESTDIR/etc/profile.d/hello-node.sh"
 check "foreign: invalid marker preserved in backup" \
     grep -rq 'not-hello-node' "$foreign_dir"
 check "foreign: installed marker now valid" \
@@ -100,7 +107,7 @@ else
     ok "marker: uninstall refuses invalid marker"
 fi
 check "marker: files kept after refused uninstall" \
-    test -e "$DESTDIR/etc/update-motd.d/50-hello-node"
+    test -e "$DESTDIR/etc/profile.d/hello-node.sh"
 unset DESTDIR
 
 # --- Restore keeps changed MOTD content (M-07) --------------------------------

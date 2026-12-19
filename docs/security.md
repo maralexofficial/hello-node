@@ -61,14 +61,18 @@
   files; update/Docker checks run in the collector timer, not at login.
 - **Identity.** The login user is derived from the owner of the
   controlling terminal device (utmp/`logname` fallback), never from
-  the `USER` environment variable, which is unset or `root` under
-  pam_motd and spoofable. `MENU_USER`, last-login and failed-login
-  counting all use this derived identity.
+  the `USER` environment variable, which is spoofable.
+  Last-login and failed-login counting use this derived
+  identity; the profile.d snippet gates the render on
+  `MENU_USER` (read from the config as data) against `id -un`.
 - **Menu safety.** The interactive menu only appears on a real TTY, only
   for `MENU_USER` when configured, and times out after `MENU_TIMEOUT`
   seconds. Automation (cron, Ansible, `ssh host command`) never sees it.
   Menu actions are display-only; the menu runs no destructive action
-  at all.
+  at all. The login render itself runs from
+  `/etc/profile.d/hello-node.sh` in interactive login shells only
+  (real TTY, once per session, `MENU_USER` gate), so scp/rsync
+  never render either.
 - **Installer safety.** Install/update/uninstall only touch the canonical
   paths. Update/uninstall verify the ownership marker
   (`/etc/hello-node/.hello-node-owned`) by content and owner, not mere
@@ -85,8 +89,16 @@
   and SSH drop-in writes are atomic (temp file in the same directory
   + rename), so a pre-planted symlink is never written through.
   Installed files have explicit modes (libraries, units and config
-  `644`; binaries and MOTD entry `755`). Backups are pruned to the
-  newest 5 per type (update, MOTD cleanup, foreign files).
+  `644`, including the profile.d snippet; binaries `755`). The
+  snippet's SHA-256 is recorded in
+  `/etc/hello-node/backups/profile-snippet.manifest`; uninstall
+  removes the snippet only when it still matches (admin-modified
+  snippets are kept and noted). The legacy
+  `/etc/update-motd.d/50-hello-node` entry is migrated away on
+  install/update only when it is hello-node's own (known content
+  + owner), backed up with a manifest; foreign files there are
+  left alone. Backups are pruned to the newest 5 per type
+  (update, MOTD cleanup, legacy-entry migration, foreign files).
 - **Collector privileges.** The collector runs as root via systemd because
   it reads the journal, Docker socket, certificate files and a
   configured backup path. It writes only the status cache and the

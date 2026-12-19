@@ -14,7 +14,8 @@ hn_install_usage() {
     cat <<'EOF'
 Usage: sudo bash install.sh [--yes] [--help]
 
-Installs hello-node (MOTD, collector, systemd timer) and creates
+Installs hello-node (profile.d login snippet, collector, systemd
+timer) and creates
 /etc/hello-node/config if missing. An existing configuration is kept.
 
 Options:

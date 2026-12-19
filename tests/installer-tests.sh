@@ -6,7 +6,8 @@
 # --- Installer suite in DESTDIR ------------------------------------------------
 export DESTDIR="$TMP/root"
 bash install.sh >/dev/null 2>&1
-check "install: motd entry" test -x "$DESTDIR/etc/update-motd.d/50-hello-node"
+check "install: profile snippet" test -f "$DESTDIR/etc/profile.d/hello-node.sh"
+check "install: no legacy motd entry" test ! -e "$DESTDIR/etc/update-motd.d/50-hello-node"
 check "install: config created" test -f "$DESTDIR/etc/hello-node/config"
 check "install: marker" test -f "$DESTDIR/etc/hello-node/.hello-node-owned"
 check "install: timer unit" test -f "$DESTDIR/etc/systemd/system/hello-node-collect.timer"
@@ -14,9 +15,9 @@ printf 'SERVER_ROLE="KeepMe"\n' >> "$DESTDIR/etc/hello-node/config"
 bash update.sh >/dev/null 2>&1
 check "update preserves config" grep -q KeepMe "$DESTDIR/etc/hello-node/config"
 printf 'nope\n' | bash uninstall.sh >/dev/null 2>&1
-check "uninstall aborts without REMOVE" test -e "$DESTDIR/etc/update-motd.d/50-hello-node"
+check "uninstall aborts without REMOVE" test -e "$DESTDIR/etc/profile.d/hello-node.sh"
 printf 'REMOVE\n' | bash uninstall.sh >/dev/null 2>&1
-check "uninstall removes motd" test ! -e "$DESTDIR/etc/update-motd.d/50-hello-node"
+check "uninstall removes profile snippet" test ! -e "$DESTDIR/etc/profile.d/hello-node.sh"
 check "uninstall keeps config" test -f "$DESTDIR/etc/hello-node/config"
 unset DESTDIR
 
@@ -52,7 +53,7 @@ backup_dir="$(find "$DESTDIR/etc/hello-node/backups" -mindepth 1 -maxdepth 1 \
 check "update backup dir created" test -n "$backup_dir"
 check "backup contains previous config" grep -q BackupMe "$backup_dir/config"
 check "backup contains installed lib" test -f "$backup_dir/lib/VERSION"
-check "backup contains motd entry" test -f "$backup_dir/50-hello-node"
+check "backup contains profile snippet" test -f "$backup_dir/profile-hello-node.sh"
 check "backup contains systemd unit" \
     test -f "$backup_dir/systemd/hello-node-collect.timer"
 check "update still preserves config" \
@@ -96,6 +97,9 @@ cat "$TMP/bootstrap.out"
 # System MOTD cleanup tests live in their own file.
 # shellcheck source=tests/installer-motd-tests.sh
 . tests/installer-motd-tests.sh
+# profile.d snippet + legacy migration tests live in their own file.
+# shellcheck source=tests/installer-profile-tests.sh
+. tests/installer-profile-tests.sh
 # SSH PrintLastLog drop-in tests live in their own file.
 # shellcheck source=tests/installer-sshd-tests.sh
 . tests/installer-sshd-tests.sh
