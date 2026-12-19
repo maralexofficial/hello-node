@@ -141,6 +141,47 @@ if (
 ); then ok "layout: ancestor pty width beats COLUMNS (pam_motd)"
 else bad "layout: ancestor pty width beats COLUMNS (pam_motd)"; fi
 
+# --- SSH_TTY: sshd session device, strictly validated -------------------------
+# Live case: SSH_TTY=/dev/pts/0 at 237 cols, no COLUMNS, ancestor
+# walk finds nothing under pam_motd. Foreign/malformed devices
+# must never be probed.
+if (
+    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
+    hn_stty_width() { [ "$1" = "/dev/pts/0" ] && printf '237' || return 1; }
+    hn_device_owner_uid() { id -u; }
+    hn_tty_width() { return 1; }
+    [ "$(SSH_TTY=/dev/pts/0 COLUMNS=80 hn_terminal_width)" = "237" ] &&
+    [ "$(SSH_TTY=/etc/passwd COLUMNS=80 hn_terminal_width)" = "80" ] &&
+    [ "$(SSH_TTY=/dev/pts/abc COLUMNS=80 hn_terminal_width)" = "80" ] &&
+    [ "$(SSH_TTY=/dev/pts/0/../../etc/passwd COLUMNS=80 hn_terminal_width)" = "80" ] &&
+    hn_device_owner_uid() { printf '424242'; }
+    [ "$(SSH_TTY=/dev/pts/0 COLUMNS=80 hn_terminal_width)" = "80" ]
+); then ok "layout: SSH_TTY width, malformed/foreign rejected"
+else bad "layout: SSH_TTY width, malformed/foreign rejected"; fi
+
+# --- pts scan: newest own session wins, foreign skipped -----------------------
+mkdir -p "$TMP/pts"
+: > "$TMP/pts/3"; : > "$TMP/pts/5"; : > "$TMP/pts/9"; : > "$TMP/pts/ptmx"
+ln -s "$TMP/pts/3" "$TMP/pts/7"
+touch -d '2026-12-19 10:00' "$TMP/pts/3"
+touch -d '2026-12-19 11:00' "$TMP/pts/5"
+touch -d '2026-12-19 12:00' "$TMP/pts/9"
+if (
+    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
+    export HELLO_NODE_PTS_DIR="$TMP/pts"
+    hn_stty_width() {
+        case "$1" in */3) printf '120' ;; */5) printf '160' ;;
+            */9) printf '237' ;; *) return 1 ;; esac
+    }
+    # 9 is newest but foreign-owned; 5 is newest own session.
+    hn_device_owner_uid() {
+        case "$1" in */9) printf '424242' ;; *) id -u ;; esac
+    }
+    hn_tty_width() { return 1; }
+    [ "$(COLUMNS=80 hn_terminal_width)" = "160" ]
+); then ok "layout: pts scan newest own, foreign/ptmx/symlink skipped"
+else bad "layout: pts scan newest own, foreign/ptmx/symlink skipped"; fi
+
 # No terminal anywhere: silent fallback, empty stderr.
 if (
     . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh

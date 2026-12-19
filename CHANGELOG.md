@@ -9,11 +9,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Two-column layout under `pam_motd`: terminal width detection
-  now probes all ancestor fds, not only stdin/stdout/stderr.
-  sshd holds the login pty (master `/dev/pts/ptmx`, slave
-  `/dev/pts/N`) on higher fds while its stdio is the network
-  socket, so the width fell back to 80 and wide terminals
-  rendered single-column with the pinboard below.
+  chain is now controlling terminal, `SSH_TTY` (strictly
+  validated device shape, owner-checked), all ancestor fds
+  (sshd holds the login pty on higher fds, its stdio is the
+  network socket), a scan of `/dev/pts` for the newest own
+  session, then `COLUMNS`/`tput`/80. Previously the width fell
+  back to 80 and wide terminals rendered single-column with
+  the pinboard below. Only `stty size` is ever run on a device;
+  foreign terminals are never probed.
 - Banner keeps a one-column margin on the aligned edge so
   figlet glyphs starting in column 0 no longer look clipped
   against the terminal window edge.

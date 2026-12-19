@@ -71,16 +71,53 @@ hn_tty_width() {
     hn_stty_width "$dev"
 }
 
+# Strict terminal device shape; anything else is never probed.
+hn_valid_tty_device() {
+    local rest
+    case "$1" in
+        /dev/pts/*) rest="${1#/dev/pts/}" ;;
+        /dev/tty) return 0 ;;
+        /dev/ttyS*) rest="${1#/dev/ttyS}" ;;
+        /dev/tty*) rest="${1#/dev/tty}" ;;
+        /dev/console) return 0 ;;
+        *) return 1 ;;
+    esac
+    case "$rest" in ''|*[!0-9]*) return 1 ;; esac
+}
+
+hn_device_owner_uid() { stat -c %u "$1" 2>/dev/null; }
+
+# Only our own terminal: owner is the effective user, or — under
+# pam_motd as root — the derived login user. Never foreign ttys.
+hn_tty_owner_allowed() {
+    local owner euid login
+    owner="$(hn_device_owner_uid "$1")" || return 1
+    case "$owner" in ''|*[!0-9]*) return 1 ;; esac
+    euid="$(id -u)"
+    [ "$owner" = "$euid" ] && return 0
+    if [ "$euid" -eq 0 ] && declare -F hn_login_user >/dev/null; then
+        login="$(hn_login_user)"
+        [ -n "$login" ] && [ "$owner" = "$(id -u "$login" 2>/dev/null)" ] && return 0
+    fi
+    return 1
+}
+
+# sshd exports SSH_TTY for the session; under pam_motd it may
+# already be present even without a controlling terminal.
+hn_ssh_tty_width() {
+    local dev="${SSH_TTY:-}"
+    [ -n "$dev" ] && hn_valid_tty_device "$dev" || return 1
+    hn_tty_owner_allowed "$dev" || return 1
+    hn_stty_width "$dev"
+}
+
 # pam_motd may run without a controlling terminal at all
 # (/dev/tty unavailable), while an ancestor process (the sshd
-# session) still holds the login pty. That pty is NOT on the
-# ancestor's stdin/stdout/stderr (those are the network socket);
-# sshd holds master (/dev/pts/ptmx) and slave (/dev/pts/N) on
-# higher fds. Walk up the process tree (bounded) and probe all
-# ancestor fds (bounded), slave devices first: opening the
-# master via /proc yields a fresh pty with size 0, which the
-# width validation rejects, so it is only a last resort.
-# HELLO_NODE_PROC_DIR overrides /proc for tests, same rules.
+# session) still holds the login pty on higher fds (its stdio
+# is the network socket). Walk up (bounded), probe all fds
+# (bounded), slaves first; the master via /proc yields a fresh
+# pty with size 0, rejected by validation. HELLO_NODE_PROC_DIR
+# overrides /proc for tests, same override rules.
 hn_ancestor_tty_width() {
     local proc="/proc" pid="$$" depth=0 ppid line fdpath fd target pass count
     if hn_allow_overrides && [ -n "${HELLO_NODE_PROC_DIR:-}" ]; then
@@ -119,12 +156,41 @@ hn_ancestor_tty_width() {
     return 1
 }
 
-# Detection order: controlling terminal, ancestor pty,
-# COLUMNS, tput, 80.
+# Last device resort: scan /dev/pts for our own sessions,
+# newest first (the login just created is the newest). Only
+# numeric slaves, no symlinks, owner-checked, bounded.
+# HELLO_NODE_PTS_DIR overrides the directory for tests.
+hn_pts_scan_width() {
+    local dir="/dev/pts" entry name mtime count=0
+    if hn_allow_overrides && [ -n "${HELLO_NODE_PTS_DIR:-}" ]; then
+        dir="$HELLO_NODE_PTS_DIR"
+    fi
+    [ -d "$dir" ] || return 1
+    while IFS="$(printf '\t')" read -r mtime entry; do
+        count=$((count + 1))
+        [ "$count" -gt 64 ] && break
+        hn_tty_owner_allowed "$entry" || continue
+        hn_stty_width "$entry" && return 0
+    done <<EOF
+$(for entry in "$dir"/*; do
+    name="${entry##*/}"
+    case "$name" in ''|*[!0-9]*) continue ;; esac
+    [ -e "$entry" ] && [ ! -L "$entry" ] || continue
+    mtime="$(stat -c %Y "$entry" 2>/dev/null)" || continue
+    printf '%s\t%s\n' "$mtime" "$entry"
+done | sort -rn)
+EOF
+    return 1
+}
+
+# Detection order: controlling terminal, SSH_TTY, ancestor
+# pty, own pts scan, COLUMNS, tput, 80.
 hn_terminal_width() {
     local cols
     cols="$(hn_tty_width)" && { printf '%s' "$cols"; return 0; }
+    cols="$(hn_ssh_tty_width)" && { printf '%s' "$cols"; return 0; }
     cols="$(hn_ancestor_tty_width)" && { printf '%s' "$cols"; return 0; }
+    cols="$(hn_pts_scan_width)" && { printf '%s' "$cols"; return 0; }
     cols="${COLUMNS:-}"
     hn_valid_width "$cols" && { printf '%s' "$cols"; return 0; }
     cols="$(tput cols 2>/dev/null || printf '')"

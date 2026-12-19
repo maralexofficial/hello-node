@@ -8,6 +8,8 @@ export HELLO_NODE_ALLOW_OVERRIDES=1
 # Width simulation via COLUMNS must not see the runner's real tty.
 export HELLO_NODE_TTY_DEVICE=/dev/null
 export HELLO_NODE_PROC_DIR=/nonexistent-hello-node-proc
+export HELLO_NODE_PTS_DIR=/nonexistent-hello-node-pts
+export SSH_TTY=
 cd "$(cd "$(dirname "$0")/.." && pwd)" || exit 2
 
 PASS=0 FAIL=0
