@@ -21,6 +21,7 @@ HN_MOTD_STATIC_FILE="$HN_DEST/etc/motd.static"
 HN_SSHD_CONFIG_D="$HN_DEST/etc/ssh/sshd_config.d"
 HN_SSHD_DROPIN="$HN_SSHD_CONFIG_D/60-hello-node.conf"
 HN_SSHD_MANIFEST="$HN_BACKUP_ROOT/sshd-dropin.manifest"
+HN_PAM_SSHD="$HN_DEST/etc/pam.d/sshd"
 # Set to 1 by --yes: consent to apt installs and MOTD cleanup/restore.
 HN_YES="${HN_YES:-0}"
 # Prompt device; overridable for tests, /dev/tty on real systems.
@@ -215,14 +216,16 @@ hn_ask_yes() {
 }
 
 # Shared install/update payload sequence (config preserved, consent
-# prompts for figlet/MOTD/SSH drop-in, banner, timer).
+# prompts for figlet/MOTD/SSH drop-in/pam_mail, banner, timer).
 hn_install_payload() {
     hn_install_files
     hn_migrate_legacy_motd_entry
     hn_install_config_if_missing
+    hn_migrate_config_keys
     hn_maybe_install_figlet
     hn_maybe_cleanup_system_motd
     hn_maybe_disable_ssh_lastlog
+    hn_maybe_disable_pam_mail
     hn_generate_banner
     hn_enable_timer
 }
@@ -237,3 +240,5 @@ hn_install_payload() {
 . "$HN_SRC_DIR/scripts/install-profile.sh"
 # shellcheck source=scripts/install-sshd.sh
 . "$HN_SRC_DIR/scripts/install-sshd.sh"
+# shellcheck source=scripts/install-pam-mail.sh
+. "$HN_SRC_DIR/scripts/install-pam-mail.sh"

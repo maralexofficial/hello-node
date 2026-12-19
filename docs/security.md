@@ -64,15 +64,15 @@
   the `USER` environment variable, which is spoofable.
   Last-login and failed-login counting use this derived
   identity; the profile.d snippet gates the render on
-  `MENU_USER` (read from the config as data) against `id -un`.
-- **Menu safety.** The interactive menu only appears on a real TTY, only
-  for `MENU_USER` when configured, and times out after `MENU_TIMEOUT`
-  seconds. Automation (cron, Ansible, `ssh host command`) never sees it.
-  Menu actions are display-only; the menu runs no destructive action
-  at all. The login render itself runs from
+  `RENDER_USER` (read from the config as data) against `id -un`.
+- **No interactive menu.** The render is display-only and never
+  blocks the login prompt waiting for input. It runs from
   `/etc/profile.d/hello-node.sh` in interactive login shells only
-  (real TTY, once per session, `MENU_USER` gate), so scp/rsync
-  never render either.
+  (real TTY, once per session, `RENDER_USER` gate), so scp/rsync
+  and automation never render either.
+- **Mail status.** Only the mail spool's existence/size is
+  stat'ed (`$MAIL` as a plain absolute path, else
+  `/var/mail/<login-user>`); mail content is never read.
 - **Installer safety.** Install/update/uninstall only touch the canonical
   paths. Update/uninstall verify the ownership marker
   (`/etc/hello-node/.hello-node-owned`) by content and owner, not mere

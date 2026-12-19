@@ -57,7 +57,7 @@ The installer:
 - links `/usr/bin/hello-node` and `/usr/bin/hello-node-collect`,
 - installs `/etc/profile.d/hello-node.sh`, the login snippet that
   renders hello-node once in interactive login shells on a real
-  TTY (only for `MENU_USER` when configured; empty = every login
+  TTY (only for `RENDER_USER` when configured; empty = every login
   user; scp/rsync and non-interactive sessions never render).
   The render deliberately does not live in `/etc/update-motd.d/`:
   `pam_motd` runs before sshd allocates the pty and with an empty
@@ -106,7 +106,22 @@ The installer:
   one is active. A pre-existing drop-in with other content is never
   overwritten. `--yes` consents non-interactively; without a terminal
   and without `--yes` nothing is written and it is noted instead.
-  Only offered where `sshd_config.d` exists.
+  Only offered where `sshd_config.d` exists,
+- offers to disable pam_mail's "You have new mail." line, since
+  hello-node shows the mail status in the System block: with
+  consent it comments the active `pam_mail` line(s) in
+  `/etc/pam.d/sshd` out, backing the original up to
+  `/etc/hello-node/backups/pam-mail-YYYYMMDD-HHMMSS/` with a
+  manifest (hashes of original and modified content). Everything
+  else in the file stays byte-equal; a symlinked pam file is
+  left alone. `--yes` consents non-interactively; without a
+  terminal and without `--yes` pam_mail is kept exactly as found
+  and noted instead (the default never touches PAM silently).
+- migrates obsolete config keys: `MENU_USER` is renamed to
+  `RENDER_USER` (when both exist, `RENDER_USER` wins and the
+  alias line is dropped) and `SHOW_MENU`/`MENU_TIMEOUT` lines
+  are removed. The renderer also still reads the `MENU_USER`
+  alias, so an unmigrated config keeps working.
 
 Then edit `/etc/hello-node/config` and log in again.
 
@@ -139,14 +154,14 @@ Backups (update, MOTD cleanup, foreign files) are pruned to the
 newest 5 per type; backup directories are mode `700`.
 `bash update.sh --yes` behaves like the installer's `--yes` (consent
 to a figlet apt install when a font is configured, to backing up
-and disabling Debian MOTD leftovers if they reappeared, and to the
-SSH `PrintLastLog` drop-in).
+and disabling Debian MOTD leftovers if they reappeared, to the
+SSH `PrintLastLog` drop-in and to disabling pam_mail).
 
 ## Uninstall
 
 ```bash
 sudo bash uninstall.sh           # keeps /etc/hello-node/config
-sudo bash uninstall.sh --yes     # also restore MOTD entries, remove SSH drop-in
+sudo bash uninstall.sh --yes     # also restore MOTD entries + pam file, remove SSH drop-in
 sudo bash uninstall.sh --purge   # removes the configuration too
 ```
 
@@ -168,10 +183,14 @@ is retained) instead of being overwritten;
 restores non-interactively, and without a terminal and without
 `--yes` the backup is kept and noted. If the installer created the
 SSH `PrintLastLog` drop-in, uninstall likewise offers to remove it
-(re-enabling SSH's own last-login line) and reloads sshd. Without
-`--purge`, the configuration and backups in `/etc/hello-node/` are
-kept; `--purge` removes them as well, including the MOTD backups,
-and removes the SSH drop-in.
+(re-enabling SSH's own last-login line) and reloads sshd. If the
+installer disabled pam_mail, uninstall offers to restore
+`/etc/pam.d/sshd` from its backup — only when the file still
+matches what the installer wrote; a file changed meanwhile is
+kept and noted, never overwritten. Without `--purge`, the
+configuration and backups in `/etc/hello-node/` are kept;
+`--purge` removes them as well, including the MOTD backups,
+removes the SSH drop-in and restores the pam file.
 
 All three scripts (`bash install.sh`, `bash update.sh`,
 `bash uninstall.sh`) document their flags via `--help` and reject

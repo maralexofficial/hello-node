@@ -19,12 +19,13 @@ typing REMOVE to confirm. If the installer backed up existing Debian
 MOTD entries (10-uname, /etc/motd, /etc/motd.static), uninstall
 offers to restore them.
 The configuration and backups in /etc/hello-node/ are kept unless
---purge is given; --purge also deletes the MOTD backups and removes
-the SSH drop-in.
+--purge is given; --purge also deletes the MOTD backups, removes
+the SSH drop-in and restores /etc/pam.d/sshd.
 
 Options:
-  --yes, -y   Consent to restoring the backed-up MOTD entries and
-              removing the SSH PrintLastLog drop-in
+  --yes, -y   Consent to restoring the backed-up MOTD entries,
+              removing the SSH PrintLastLog drop-in and restoring
+              /etc/pam.d/sshd (re-enables pam_mail)
               non-interactively (REMOVE must still be typed).
               Without --yes, restoring happens only after an
               interactive prompt; without a terminal the backup
@@ -86,9 +87,11 @@ hn_safe_remove_file "$HN_MARKER"
 
 if [ "$HN_PURGE" -eq 1 ]; then
     hn_maybe_remove_sshd_dropin 1
+    hn_maybe_restore_pam_mail 1
 else
     hn_maybe_restore_system_motd
     hn_maybe_remove_sshd_dropin 0
+    hn_maybe_restore_pam_mail 0
 fi
 
 if [ "$HN_PURGE" -eq 1 ]; then

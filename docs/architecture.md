@@ -12,21 +12,21 @@ coreutils/util-linux specifics are assumed (e.g. `date -d`,
 
 | Component | Responsibility |
 | --- | --- |
-| `src/hello-node` | Renderer: loads config/cache, assembles the two columns, starts the menu on a real TTY |
+| `src/hello-node` | Renderer: loads config/cache, assembles the two columns |
 | `src/hello-node-collect` | Collector: expensive/privileged checks (updates, reboot, Docker, certificates, failed services, backup age, failed-login events) into the status cache |
 | `src/lib/config.sh` | Defaults + config parser (data only, whitelist) |
 | `src/lib/colors.sh` | Colors, `NO_COLOR`, threshold status |
-| `src/lib/layout.sh` | Two-column layout, single-column fallback |
+| `src/lib/layout.sh` | Content-aware two-column layout, single-column fallback |
 | `src/lib/cache.sh` | Cache defaults and loading |
 | `src/lib/header.sh` | Banner (file / cached figlet / text), server name/role |
 | `src/lib/banner.sh` | figlet banner cache + fingerprint (collector/installer only) |
 | `src/lib/paths.sh` | Safe root-write paths: owner/mode enforcement, symlink refusal, atomic writes |
-| `src/lib/system.sh` | Uptime, load, RAM, disk, IPs; resource percentages |
+| `src/lib/system.sh` | Uptime, load, RAM, disk, IPs, mail status; resource percentages |
 | `src/lib/health.sh` | Health checks, updates, Docker, services |
 | `src/lib/identity.sh` | Login user from TTY owner, previous login from wtmp |
 | `src/lib/pinboard.sh` | Pinboard: SSH security, thresholds, certificates, backup |
-| `src/lib/menu.sh` | Interactive TTY menu |
-| `profile/hello-node.sh` | `/etc/profile.d/` login snippet: renders once in interactive login shells (real TTY, `MENU_USER` gate) |
+| `src/lib/width.sh` | Terminal width detection (own terminals only) |
+| `profile/hello-node.sh` | `/etc/profile.d/` login snippet: renders once in interactive login shells (real TTY, `RENDER_USER` gate) |
 | `systemd/hello-node-collect.*` | Collector service + timer (~20 min) |
 
 ## Data flow
@@ -41,7 +41,7 @@ coreutils/util-linux specifics are assumed (e.g. `date -d`,
    only root can reliably read the ssh journal.
 2. At login, the `/etc/profile.d/hello-node.sh` snippet runs the
    renderer in interactive login shells on a real TTY (once per
-   session, only for `MENU_USER` when configured; scp/rsync and
+   session, only for `RENDER_USER` when configured; scp/rsync and
    other non-interactive sessions never render). The render used
    to live in `/etc/update-motd.d/`, but `pam_motd` runs before
    sshd allocates the pty and with an empty environment, so the
@@ -59,10 +59,12 @@ coreutils/util-linux specifics are assumed (e.g. `date -d`,
    "Failed logins unknown" instead of a false zero. Trade-off:
    failures since the previous login appear at the next collector
    run (timer ~20 minutes), not instantly.
-4. The renderer prints left column and pinboard side by side — or
-   stacked when the terminal is narrower than `LAYOUT_MIN_WIDTH`.
-5. On a real TTY (and only for `MENU_USER` when set), the menu is offered
-   with `MENU_TIMEOUT` seconds to answer.
+4. The renderer prints left column and pinboard side by side when
+   the terminal is at least `LAYOUT_MIN_WIDTH` wide and both
+   columns' content needs plus the divider fit; otherwise stacked
+   (pinboard below). A banner wider than the terminal falls back
+   to the plain header text. There is no interactive menu: the
+   render never blocks the login prompt.
 
 ## Design rules
 

@@ -25,8 +25,20 @@ hn_module_banner() {
     # One-column margin on the aligned edge: figlet glyphs that
     # start in column 0 (e.g. slant) otherwise sit flush against
     # the terminal window edge and look clipped.
-    local width line len pad
+    local width line len pad too_wide=0
     width="$(hn_terminal_width)"
+    # A banner wider than the terminal would wrap line by line
+    # into garbage; fall back to the plain HEADER_TEXT instead
+    # (truncated to fit). Without a text, lines are truncated.
+    for line in "${lines[@]}"; do
+        if [ "$(hn_visible_len "$line")" -gt $((width - 1)) ]; then
+            too_wide=1
+            break
+        fi
+    done
+    if [ "$too_wide" -eq 1 ] && [ -n "$HEADER_TEXT" ]; then
+        lines=("$HEADER_TEXT")
+    fi
     for line in "${lines[@]}"; do
         line="$(hn_truncate_visible "$line" $((width - 1)))"
         pad=1

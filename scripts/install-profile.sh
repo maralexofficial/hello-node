@@ -95,3 +95,41 @@ hn_remove_legacy_motd_entry() {
             "$HN_LEGACY_MOTD_ENTRY"
     fi
 }
+
+# Config key migration: the interactive menu was removed, so
+# SHOW_MENU/MENU_TIMEOUT lines are dropped and MENU_USER (the
+# render gate) is renamed to RENDER_USER. Only hello-node's own
+# config file, only when something actually changes; when both
+# RENDER_USER and MENU_USER exist, RENDER_USER wins and the
+# alias line is dropped. The renderer also still reads the
+# MENU_USER alias, so a skipped migration keeps working.
+hn_migrate_config_keys() {
+    local config="$HN_ETC_DEST/config" tmp
+    [ -f "$config" ] && [ ! -L "$config" ] || return 0
+    hn_path_owner_ok "$config" || return 0
+    grep -Eq '^[[:space:]]*(SHOW_MENU|MENU_TIMEOUT|MENU_USER)=' \
+        "$config" 2>/dev/null || return 0
+    tmp="$(mktemp)" || return 0
+    awk '
+        /^[[:space:]]*RENDER_USER=/ { has_render = 1 }
+        { lines[++n] = $0 }
+        END {
+            for (i = 1; i <= n; i++) {
+                line = lines[i]
+                if (line ~ /^[[:space:]]*(SHOW_MENU|MENU_TIMEOUT)=/) continue
+                if (line ~ /^[[:space:]]*MENU_USER=/) {
+                    if (has_render) continue
+                    sub(/MENU_USER=/, "RENDER_USER=", line)
+                }
+                print line
+            }
+        }' "$config" > "$tmp" || { rm -f "$tmp"; return 0; }
+    if cmp -s "$tmp" "$config"; then
+        rm -f "$tmp"
+        return 0
+    fi
+    hn_atomic_write "$config" 644 < "$tmp" || { rm -f "$tmp"; return 0; }
+    rm -f "$tmp"
+    printf 'Migrated config keys in %s (menu removed, MENU_USER -> RENDER_USER).\n' \
+        "$config"
+}

@@ -39,9 +39,13 @@ example configs (including a Maralex-branded one) are only examples.
 - **Fast login:** expensive checks (updates, Docker, certificates) run in a
   systemd timer every ~20 minutes into a status cache; the MOTD only reads
   the cache.
-- **Interactive menu** (Docker, logs, updates, services, reboot info) only
-  on a real TTY, only for the configured user, with timeout — never for
-  automation.
+- **Mail status** under System ("You have new mail" / "No new mail",
+  spool existence/size only, content is never read). The installer
+  offers to disable pam_mail's own notice before the render.
+- **Content-aware layout:** two columns only when left column +
+  pinboard + divider really fit the terminal; otherwise clean
+  single column, pinboard below, nothing wraps. A banner wider
+  than the terminal falls back to the plain header text.
 - **Self-checking modules:** no Docker installed → no Docker block, no
   error, no empty line. Same for certificates and backup.
 - `NO_COLOR` respected, color support auto-detected.
@@ -111,7 +115,7 @@ All installer scripts document their flags via `--help`.
 | `/usr/lib/hello-node/` | Program and modules |
 | `/usr/bin/hello-node` | Login renderer (symlink into `/usr/lib/hello-node/`) |
 | `/usr/bin/hello-node-collect` | Status cache collector (symlink) |
-| `/etc/profile.d/hello-node.sh` | Login snippet: renders once in interactive login shells (real TTY, `MENU_USER` gate) |
+| `/etc/profile.d/hello-node.sh` | Login snippet: renders once in interactive login shells (real TTY, `RENDER_USER` gate) |
 | `/var/cache/hello-node/status` | Status cache (written by timer) |
 | `/var/cache/hello-node/banner` (+ `.fingerprint`) | Cached figlet banner |
 | `/etc/hello-node/.hello-node-owned` | Ownership marker (uninstall/update guard) |
@@ -161,7 +165,7 @@ created one; `--purge` deletes those backups and removes the drop-in.
 ```bash
 bash tests/run-tests.sh
 python3 scripts/guard.py .
-shellcheck -x install.sh update.sh uninstall.sh scripts/install-common.sh scripts/install-backup.sh scripts/install-motd.sh scripts/install-sshd.sh scripts/install-profile.sh profile/hello-node.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh tests/bootstrap-tests.sh tests/collector-tests.sh tests/hardening-tests.sh
+shellcheck -x install.sh update.sh uninstall.sh scripts/install-common.sh scripts/install-backup.sh scripts/install-motd.sh scripts/install-sshd.sh scripts/install-profile.sh scripts/install-pam-mail.sh profile/hello-node.sh src/hello-node src/hello-node-collect src/lib/*.sh tests/run-tests.sh tests/bootstrap-tests.sh tests/collector-tests.sh tests/hardening-tests.sh tests/layout-tests.sh tests/installer-pam-tests.sh
 ```
 
 Demo rendering with fake data:

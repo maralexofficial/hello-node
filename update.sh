@@ -25,8 +25,9 @@ is printed.
 
 Options:
   --yes, -y   Consent without prompts: figlet apt install when a
-              font is configured, MOTD-leftover cleanup, and the
-              SSH PrintLastLog drop-in (see docs/installation.md).
+              font is configured, MOTD-leftover cleanup, the SSH
+              PrintLastLog drop-in and disabling pam_mail in
+              /etc/pam.d/sshd (see docs/installation.md).
               Without --yes these need an interactive prompt and
               are skipped + noted when there is no terminal.
   --help, -h  Show this help.

@@ -65,7 +65,6 @@ DISK_WARN_PERCENT=95
 DISK_CRIT_PERCENT=90
 CERT_WARN_DAYS=-5
 LAYOUT_MIN_WIDTH=1
-MENU_TIMEOUT=0
 BACKUP_MAX_AGE_DAYS=99999
 EOF
 if (
@@ -74,13 +73,13 @@ if (
     hn_load_config
     [ "$DISK_WARN_PERCENT" = "80" ] && [ "$DISK_CRIT_PERCENT" = "90" ] &&
     [ "$CERT_WARN_DAYS" = "14" ] && [ "$LAYOUT_MIN_WIDTH" = "100" ] &&
-    [ "$MENU_TIMEOUT" = "10" ] && [ "$BACKUP_MAX_AGE_DAYS" = "7" ]
+    [ "$BACKUP_MAX_AGE_DAYS" = "7" ]
 ); then ok "numeric: out-of-range config falls back to defaults"
 else bad "numeric: out-of-range config falls back to defaults"; fi
 
 # --- M-09: layout width, truncation, COLUMNS sanity ------------------------------
 if (
-    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
+    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/width.sh; . src/lib/layout.sh
     [ "$(hn_visible_len '📌 Pinboard')" = "11" ] &&
     [ "$(hn_truncate_visible 'abcdefghijklmnopqrstuvwxyz' 10)" = "abcdefghi…" ] &&
     hn_tty_width() { return 1; }
@@ -93,19 +92,19 @@ else bad "layout: wide glyphs, truncation, COLUMNS sanity"; fi
 printf 'HEADER_TEXT="%s"\n' \
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" \
     > "$TMP/longconfig"
-out="$(HELLO_NODE_CONFIG="$TMP/longconfig" HELLO_NODE_DEMO=1 COLUMNS=120 \
+out="$(HELLO_NODE_CONFIG="$TMP/longconfig" HELLO_NODE_DEMO=1 COLUMNS=160 \
     bash src/hello-node 2>/dev/null)"
 divider_line="$(printf '%s\n' "$out" | grep '│' | head -n 1)"
 divider_pos="$(printf '%s' "${divider_line%%│*}" | wc -m)"
 check "layout: divider stays at proportional column" \
-    test "$divider_pos" -le 70
+    test "$divider_pos" -le 95
 
 # --- Width detection order: tty > COLUMNS > tput > 80 ---------------------------
 mkdir -p "$TMP/fakebin"
 printf '#!/bin/sh\necho 140\n' > "$TMP/fakebin/tput"
 chmod +x "$TMP/fakebin/tput"
 if (
-    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
+    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/width.sh; . src/lib/layout.sh
     hn_tty_width() { printf '200'; }
     [ "$(COLUMNS=120 hn_terminal_width)" = "200" ] &&
     hn_tty_width() { return 1; }
@@ -132,7 +131,7 @@ ln -s /dev/null "$TMP/proc/4242/fd/1"
 ln -s /dev/pts/ptmx "$TMP/proc/4242/fd/3"
 ln -s /dev/pts/99 "$TMP/proc/4242/fd/7"
 if (
-    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
+    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/width.sh; . src/lib/layout.sh
     export HELLO_NODE_PROC_DIR="$TMP/proc"
     hn_stty_width() { [ "$1" = "/dev/pts/99" ] && printf '200' || return 1; }
     [ "$(hn_ancestor_tty_width)" = "200" ] &&
@@ -146,7 +145,7 @@ else bad "layout: ancestor pty width beats COLUMNS (pam_motd)"; fi
 # walk finds nothing under pam_motd. Foreign/malformed devices
 # must never be probed.
 if (
-    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
+    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/width.sh; . src/lib/layout.sh
     hn_stty_width() { [ "$1" = "/dev/pts/0" ] && printf '237' || return 1; }
     hn_device_owner_uid() { id -u; }
     hn_tty_width() { return 1; }
@@ -167,7 +166,7 @@ touch -d '2026-12-19 10:00' "$TMP/pts/3"
 touch -d '2026-12-19 11:00' "$TMP/pts/5"
 touch -d '2026-12-19 12:00' "$TMP/pts/9"
 if (
-    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
+    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/width.sh; . src/lib/layout.sh
     export HELLO_NODE_PTS_DIR="$TMP/pts"
     hn_stty_width() {
         case "$1" in */3) printf '120' ;; */5) printf '160' ;;
@@ -184,7 +183,7 @@ else bad "layout: pts scan newest own, foreign/ptmx/symlink skipped"; fi
 
 # No terminal anywhere: silent fallback, empty stderr.
 if (
-    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
+    . src/lib/config.sh; . src/lib/colors.sh; . src/lib/width.sh; . src/lib/layout.sh
     export HELLO_NODE_PROC_DIR="$TMP/no-proc"
     err="$TMP/width-stderr"; : > "$err"
     printf '#!/bin/sh\nexit 1\n' > "$TMP/fakebin/tput"

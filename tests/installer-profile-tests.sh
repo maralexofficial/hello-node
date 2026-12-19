@@ -104,16 +104,21 @@ if command -v script >/dev/null 2>&1; then
     run_snippet_tty
     check "snippet: interactive tty renders once (double source)" \
         test "$(renders)" = "1"
+    printf 'RENDER_USER="someone-else"\n' > "$TMP/profile-stub/config"
+    run_snippet_tty
+    check "snippet: wrong RENDER_USER does not render" \
+        test "$(renders)" = "1"
+    printf 'RENDER_USER="%s"\n' "$(id -un)" > "$TMP/profile-stub/config"
+    run_snippet_tty
+    check "snippet: matching RENDER_USER renders" \
+        test "$(renders)" = "2"
     printf 'MENU_USER="someone-else"\n' > "$TMP/profile-stub/config"
     run_snippet_tty
-    check "snippet: wrong MENU_USER does not render" \
-        test "$(renders)" = "1"
-    printf 'MENU_USER="%s"\n' "$(id -un)" > "$TMP/profile-stub/config"
-    run_snippet_tty
-    check "snippet: matching MENU_USER renders" \
+    check "snippet: wrong MENU_USER alias does not render" \
         test "$(renders)" = "2"
     printf '' > "$TMP/profile-stub/config"
 else
+    ok "snippet tty tests skipped (no script(1))"
     ok "snippet tty tests skipped (no script(1))"
     ok "snippet tty tests skipped (no script(1))"
     ok "snippet tty tests skipped (no script(1))"

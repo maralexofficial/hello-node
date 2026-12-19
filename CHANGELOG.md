@@ -6,7 +6,47 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Removed
+
+- Interactive menu, completely: code, `SHOW_MENU`/`MENU_TIMEOUT`
+  config keys, docs and tests. The render no longer blocks the
+  login prompt waiting for a menu answer. `MENU_USER` (which had
+  become the render gate) is renamed to `RENDER_USER`;
+  install/update migrate the config (alias line renamed,
+  obsolete menu keys dropped, `RENDER_USER` wins when both are
+  set) and the renderer/snippet still read the deprecated
+  `MENU_USER` alias when `RENDER_USER` is unset.
+
+### Added
+
+- Mail status under System ("You have new mail (N KiB)" / "No
+  new mail", `SHOW_MAIL` toggle, default on): only the spool's
+  existence/size is stat'ed (`$MAIL` as a plain absolute path,
+  else `/var/mail/<login-user>`), content is never read.
+- Installer consent offer to disable pam_mail's "You have new
+  mail." line before the render (same pattern as the SSH
+  `PrintLastLog` drop-in): with consent the active `pam_mail`
+  line(s) in `/etc/pam.d/sshd` are commented out, the original
+  is backed up with a hash manifest under
+  `/etc/hello-node/backups/pam-mail-*/`, and uninstall restores
+  it only when the file still matches what the installer wrote
+  (foreign changes are kept and noted, never overwritten).
+  Without consent (no terminal, no `--yes`) PAM is left exactly
+  as found and noted — the default never touches PAM silently.
+
 ### Fixed
+
+- Squeezed two-column layout on narrow-but-wide-enough
+  terminals (e.g. ~110 columns with long health/pinboard
+  lines): two columns now require `LAYOUT_MIN_WIDTH` **and**
+  that left content need (clamped 48–76) + divider + pinboard
+  need (clamped 36–52) really fit, otherwise clean
+  single-column with the pinboard below. No rendered line
+  exceeds the terminal width, so nothing wraps across the
+  column boundary.
+- Figlet/custom banner wider than the terminal wrapped line by
+  line into garbage; it now falls back to the plain
+  `HEADER_TEXT` (truncated to fit) instead.
 
 - Two-column layout at login: the render moved from
   `/etc/update-motd.d/` (`pam_motd`) to an
@@ -17,9 +57,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   pinboard below) no matter the detection chain. Interactive
   login shells know the width. The snippet renders once per
   session on a real TTY only (scp/rsync and non-interactive
-  sessions never render) and only for `MENU_USER` when
-  configured (empty = every login user; previously `MENU_USER`
-  gated only the menu). Install/update migrate the legacy
+  sessions never render) and only for `RENDER_USER` when
+  configured (empty = every login user). Install/update migrate the legacy
   `/etc/update-motd.d/50-hello-node` entry away (hello-node's
   own only, backed up with a manifest under
   `/etc/hello-node/backups/motd-entry-*/`) so nothing renders

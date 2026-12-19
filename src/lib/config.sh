@@ -49,8 +49,10 @@ SHOW_UPDATES="true"
 SHOW_SERVICES="true"
 SHOW_LAST_LOGIN="true"
 SHOW_PINBOARD="true"
-SHOW_MENU="true"
-MENU_TIMEOUT="10"
+SHOW_MAIL="true"
+RENDER_USER=""
+# Deprecated alias for RENDER_USER (pre-menu-removal configs);
+# read as fallback only, RENDER_USER wins when both are set.
 MENU_USER=""
 DISK_WARN_PERCENT="80"
 DISK_CRIT_PERCENT="90"
@@ -68,7 +70,7 @@ LAYOUT_MIN_WIDTH="100"
 
 HN_KNOWN_KEYS=" HEADER_TEXT HEADER_FONT HEADER_FILE HEADER_ALIGN SERVER_NAME SERVER_NAME_OVERWRITE \
 SERVER_ROLE ACCENT_COLOR SHOW_SYSTEM SHOW_HEALTH SHOW_DOCKER SHOW_UPDATES \
-SHOW_SERVICES SHOW_LAST_LOGIN SHOW_PINBOARD SHOW_MENU MENU_TIMEOUT MENU_USER \
+SHOW_SERVICES SHOW_LAST_LOGIN SHOW_PINBOARD SHOW_MAIL RENDER_USER MENU_USER \
 DISK_WARN_PERCENT DISK_CRIT_PERCENT RAM_WARN_PERCENT RAM_CRIT_PERCENT \
 SWAP_WARN_PERCENT SWAP_CRIT_PERCENT LOAD_WARN_PERCENT LOAD_CRIT_PERCENT \
 CERT_DIR CERT_WARN_DAYS BACKUP_PATH BACKUP_MAX_AGE_DAYS LAYOUT_MIN_WIDTH "
@@ -105,12 +107,13 @@ hn_load_config() {
     # Validate enums; fall back to safe defaults on bad values.
     case "$SERVER_NAME" in auto|overwrite) ;; *) SERVER_NAME="auto" ;; esac
     case "$HEADER_ALIGN" in left|right) ;; *) HEADER_ALIGN="left" ;; esac
-    case "$MENU_TIMEOUT" in ''|*[!0-9]*) MENU_TIMEOUT="10" ;; esac
     # Invalid font name: fall back to the plain text header.
     case "$HEADER_FONT" in
         ''|*[!A-Za-z0-9_-]*|-*|_*) HEADER_FONT="" ;;
     esac
     [ "${#HEADER_FONT}" -le 64 ] || HEADER_FONT=""
+    # Deprecated MENU_USER alias: only when RENDER_USER is unset.
+    [ -n "$RENDER_USER" ] || RENDER_USER="$MENU_USER"
     hn_validate_numbers
 }
 
@@ -131,7 +134,6 @@ hn_validate_numbers() {
     CERT_WARN_DAYS="$(hn_num_range "$CERT_WARN_DAYS" 14 0 3650)"
     BACKUP_MAX_AGE_DAYS="$(hn_num_range "$BACKUP_MAX_AGE_DAYS" 7 0 3650)"
     LAYOUT_MIN_WIDTH="$(hn_num_range "$LAYOUT_MIN_WIDTH" 100 40 500)"
-    MENU_TIMEOUT="$(hn_num_range "$MENU_TIMEOUT" 10 1 300)"
 }
 
 # Effective server name: hostname in auto mode, overwrite value otherwise.

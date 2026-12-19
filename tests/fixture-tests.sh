@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034  # globals are used across modules
 # Real-tool fixture tests (audit M-11): fake docker/apt binaries,
-# a real openssl certificate, menu interaction through a PTY.
+# a real openssl certificate.
 
 fixture_tmp="$(mktemp -d)"
 mkdir -p "$fixture_tmp/bin" "$fixture_tmp/certs/example.test"
@@ -52,15 +52,4 @@ else
     printf '%s\n' "$fixture_cache"
 fi
 
-# Menu interaction through a real PTY (script), answering q.
-if command -v script >/dev/null 2>&1; then
-    menu_out="$(printf 'q' | script -qec \
-        "bash -c '. src/lib/config.sh; . src/lib/colors.sh; . src/lib/menu.sh; MENU_TIMEOUT=2; hn_menu'" \
-        /dev/null 2>/dev/null)"
-    if printf '%s' "$menu_out" | grep -q 'Menu'; then
-        ok "fixtures: menu prompt via PTY, q quits (M-11)"
-    else
-        bad "fixtures: menu prompt via PTY, q quits (M-11)"
-    fi
-fi
 rm -rf "$fixture_tmp"

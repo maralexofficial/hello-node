@@ -78,10 +78,11 @@ if (
     [ "$(hn_threshold_status 90 80 90)" = "crit" ]
 ); then ok "thresholds 79/80/90"; else bad "thresholds 79/80/90"; fi
 
-# --- Menu never appears without TTY ------------------------------------------
+# --- Menu is gone --------------------------------------------------------------
 out="$(HELLO_NODE_CONFIG="$TMP/none" HELLO_NODE_DEMO=1 COLUMNS=120 \
     bash src/hello-node </dev/null 2>/dev/null)"
-case "$out" in *"Menu"*) bad "no menu without TTY" ;; *) ok "no menu without TTY" ;; esac
+case "$out" in *"Menu"*) bad "no menu in render" ;; *) ok "no menu in render" ;; esac
+check "menu module removed" test ! -e src/lib/menu.sh
 
 # --- NO_COLOR ------------------------------------------------------------------
 out="$(HELLO_NODE_CONFIG="$TMP/none" HELLO_NODE_DEMO=1 COLUMNS=120 NO_COLOR=1 \
@@ -119,6 +120,10 @@ check "cache has collected-at" grep -q '^CACHE_COLLECTED_AT=' "$TMP/status"
 # Correctness-edge tests (M-01, M-03, M-04, M-09, M-10).
 # shellcheck source=tests/correctness-tests.sh
 . tests/correctness-tests.sh
+
+# Layout/banner/mail tests.
+# shellcheck source=tests/layout-tests.sh
+. tests/layout-tests.sh
 
 # Real-tool fixture tests (M-11).
 # shellcheck source=tests/fixture-tests.sh

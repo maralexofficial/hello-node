@@ -41,163 +41,6 @@ hn_pad() {
     fi
 }
 
-# A width is only trusted inside a sane range (audit M-09).
-hn_valid_width() {
-    case "$1" in ''|*[!0-9]*) return 1 ;; esac
-    [ "${#1}" -le 9 ] && [ "$1" -ge 20 ] && [ "$1" -le 500 ]
-}
-
-# Width of a terminal device via stty. stderr is redirected
-# before stdin so a missing device fails silently (no shell
-# redirection error spam when there is no terminal at all).
-hn_stty_width() {
-    local size rows cols
-    size="$(stty size 2>/dev/null < "$1")" || return 1
-    read -r rows cols <<< "$size"
-    hn_valid_width "${cols:-}" || return 1
-    printf '%s' "$cols"
-}
-
-# Width of the controlling terminal. pam_motd runs the renderer
-# with stdout piped and COLUMNS unset; /dev/tty may still point
-# at the login terminal, so stty can see the real size there.
-# HELLO_NODE_TTY_DEVICE overrides the device for tests/demo only, under
-# the same override rules as the config paths (audit M-10).
-hn_tty_width() {
-    local dev="/dev/tty"
-    if hn_allow_overrides && [ -n "${HELLO_NODE_TTY_DEVICE:-}" ]; then
-        dev="$HELLO_NODE_TTY_DEVICE"
-    fi
-    hn_stty_width "$dev"
-}
-
-# Strict terminal device shape; anything else is never probed.
-hn_valid_tty_device() {
-    local rest
-    case "$1" in
-        /dev/pts/*) rest="${1#/dev/pts/}" ;;
-        /dev/tty) return 0 ;;
-        /dev/ttyS*) rest="${1#/dev/ttyS}" ;;
-        /dev/tty*) rest="${1#/dev/tty}" ;;
-        /dev/console) return 0 ;;
-        *) return 1 ;;
-    esac
-    case "$rest" in ''|*[!0-9]*) return 1 ;; esac
-}
-
-hn_device_owner_uid() { stat -c %u "$1" 2>/dev/null; }
-
-# Only our own terminal: owner is the effective user, or — under
-# pam_motd as root — the derived login user. Never foreign ttys.
-hn_tty_owner_allowed() {
-    local owner euid login
-    owner="$(hn_device_owner_uid "$1")" || return 1
-    case "$owner" in ''|*[!0-9]*) return 1 ;; esac
-    euid="$(id -u)"
-    [ "$owner" = "$euid" ] && return 0
-    if [ "$euid" -eq 0 ] && declare -F hn_login_user >/dev/null; then
-        login="$(hn_login_user)"
-        [ -n "$login" ] && [ "$owner" = "$(id -u "$login" 2>/dev/null)" ] && return 0
-    fi
-    return 1
-}
-
-# sshd exports SSH_TTY for the session; under pam_motd it may
-# already be present even without a controlling terminal.
-hn_ssh_tty_width() {
-    local dev="${SSH_TTY:-}"
-    [ -n "$dev" ] && hn_valid_tty_device "$dev" || return 1
-    hn_tty_owner_allowed "$dev" || return 1
-    hn_stty_width "$dev"
-}
-
-# pam_motd may run without a controlling terminal at all
-# (/dev/tty unavailable), while an ancestor process (the sshd
-# session) still holds the login pty on higher fds (its stdio
-# is the network socket). Walk up (bounded), probe all fds
-# (bounded), slaves first; the master via /proc yields a fresh
-# pty with size 0, rejected by validation. HELLO_NODE_PROC_DIR
-# overrides /proc for tests, same override rules.
-hn_ancestor_tty_width() {
-    local proc="/proc" pid="$$" depth=0 ppid line fdpath fd target pass count
-    if hn_allow_overrides && [ -n "${HELLO_NODE_PROC_DIR:-}" ]; then
-        proc="$HELLO_NODE_PROC_DIR"
-    fi
-    while [ "$depth" -lt 12 ]; do
-        depth=$((depth + 1))
-        ppid=""
-        while IFS= read -r line; do
-            case "$line" in
-                PPid:*) ppid="${line#PPid:}"; ppid="${ppid//[[:space:]]/}"; break ;;
-            esac
-        done 2>/dev/null < "$proc/$pid/status"
-        case "$ppid" in ''|*[!0-9]*|0|1) return 1 ;; esac
-        pid="$ppid"
-        for pass in 1 2; do
-            count=0
-            for fdpath in "$proc/$pid/fd/"*; do
-                count=$((count + 1))
-                [ "$count" -gt 128 ] && break
-                fd="${fdpath##*/}"
-                case "$fd" in ''|*[!0-9]*) continue ;; esac
-                target="$(readlink "$fdpath" 2>/dev/null)" || continue
-                if [ "$pass" -eq 1 ]; then
-                    case "$target" in
-                        /dev/pts/[0-9]*|/dev/tty[0-9]*|/dev/ttyS[0-9]*|/dev/console)
-                            hn_stty_width "$target" && return 0
-                            ;;
-                    esac
-                elif [ "$target" = "/dev/pts/ptmx" ]; then
-                    hn_stty_width "$fdpath" && return 0
-                fi
-            done
-        done
-    done
-    return 1
-}
-
-# Last device resort: scan /dev/pts for our own sessions,
-# newest first (the login just created is the newest). Only
-# numeric slaves, no symlinks, owner-checked, bounded.
-# HELLO_NODE_PTS_DIR overrides the directory for tests.
-hn_pts_scan_width() {
-    local dir="/dev/pts" entry name mtime count=0
-    if hn_allow_overrides && [ -n "${HELLO_NODE_PTS_DIR:-}" ]; then
-        dir="$HELLO_NODE_PTS_DIR"
-    fi
-    [ -d "$dir" ] || return 1
-    while IFS="$(printf '\t')" read -r mtime entry; do
-        count=$((count + 1))
-        [ "$count" -gt 64 ] && break
-        hn_tty_owner_allowed "$entry" || continue
-        hn_stty_width "$entry" && return 0
-    done <<EOF
-$(for entry in "$dir"/*; do
-    name="${entry##*/}"
-    case "$name" in ''|*[!0-9]*) continue ;; esac
-    [ -e "$entry" ] && [ ! -L "$entry" ] || continue
-    mtime="$(stat -c %Y "$entry" 2>/dev/null)" || continue
-    printf '%s\t%s\n' "$mtime" "$entry"
-done | sort -rn)
-EOF
-    return 1
-}
-
-# Detection order: controlling terminal, SSH_TTY, ancestor
-# pty, own pts scan, COLUMNS, tput, 80.
-hn_terminal_width() {
-    local cols
-    cols="$(hn_tty_width)" && { printf '%s' "$cols"; return 0; }
-    cols="$(hn_ssh_tty_width)" && { printf '%s' "$cols"; return 0; }
-    cols="$(hn_ancestor_tty_width)" && { printf '%s' "$cols"; return 0; }
-    cols="$(hn_pts_scan_width)" && { printf '%s' "$cols"; return 0; }
-    cols="${COLUMNS:-}"
-    hn_valid_width "$cols" && { printf '%s' "$cols"; return 0; }
-    cols="$(tput cols 2>/dev/null || printf '')"
-    hn_valid_width "$cols" && { printf '%s' "$cols"; return 0; }
-    printf '80'
-}
-
 # Left column: ~55% of the terminal, clamped so the pinboard
 # always keeps a usable width on wide and narrow terminals.
 hn_left_width() {
@@ -209,24 +52,53 @@ hn_left_width() {
     printf '%s' "$left"
 }
 
+# Content width of a column file, clamped to [min, cap]: the
+# space the column really needs. One overlong line (failed
+# services list) must not force single-column forever, so the
+# need is capped and such lines truncate with an ellipsis.
+hn_content_width() {
+    local file="$1" min="$2" cap="$3" line len need="$2"
+    while IFS= read -r line || [ -n "$line" ]; do
+        len="$(hn_visible_len "$line")"
+        [ "$len" -gt "$need" ] && need="$len"
+    done < "$file"
+    [ "$need" -gt "$cap" ] && need="$cap"
+    printf '%s' "$need"
+}
+
 # hn_render_columns <left-file> <right-file>
-# Columns span the full terminal width: left ~55%, pinboard
-# right after a divider. Narrow terminals: single column.
+# Two columns only when the terminal is at least
+# LAYOUT_MIN_WIDTH wide AND left need + divider + pinboard
+# need really fit; otherwise single column, pinboard below.
+# No rendered line ever exceeds the terminal width, so
+# nothing wraps across the column boundary.
 hn_render_columns() {
     local left_file="$1" right_file="$2"
-    local width min_width left_width
+    local width min_width left_width left_need right_need
     width="$(hn_terminal_width)"
     min_width="$(hn_num "$LAYOUT_MIN_WIDTH" 100)"
-    left_width="$(hn_left_width "$width")"
+    left_need="$(hn_content_width "$left_file" 48 76)"
+    right_need="$(hn_content_width "$right_file" 36 52)"
 
-    if [ ! -s "$right_file" ] || [ "$width" -lt "$min_width" ]; then
-        cat "$left_file"
+    if [ ! -s "$right_file" ] || [ "$width" -lt "$min_width" ] ||
+            [ $((left_need + 3 + right_need)) -gt "$width" ]; then
+        local line
+        while IFS= read -r line || [ -n "$line" ]; do
+            printf '%s\n' "$(hn_truncate_visible "$line" "$width")"
+        done < "$left_file"
         if [ -s "$right_file" ]; then
             printf '\n'
-            cat "$right_file"
+            while IFS= read -r line || [ -n "$line" ]; do
+                printf '%s\n' "$(hn_truncate_visible "$line" "$width")"
+            done < "$right_file"
         fi
         return 0
     fi
+
+    left_width="$(hn_left_width "$width")"
+    [ "$left_width" -lt "$left_need" ] && left_width="$left_need"
+    [ "$left_width" -gt $((width - 3 - right_need)) ] &&
+        left_width=$((width - 3 - right_need))
 
     local -a left_lines right_lines
     mapfile -t left_lines < "$left_file"

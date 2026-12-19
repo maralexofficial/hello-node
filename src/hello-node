@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck source-path=SCRIPTDIR
-# hello-node: generic interactive MOTD renderer.
+# hello-node: generic login MOTD renderer.
 # Left column: header, system, health.
 # Right column: pinboard (SSH security incl. last login, thresholds,
 # certs, backup).
@@ -17,6 +17,8 @@ fi
 . "$HN_LIB_DIR/config.sh"
 # shellcheck source=lib/colors.sh
 . "$HN_LIB_DIR/colors.sh"
+# shellcheck source=lib/width.sh
+. "$HN_LIB_DIR/width.sh"
 # shellcheck source=lib/layout.sh
 . "$HN_LIB_DIR/layout.sh"
 # shellcheck source=lib/cache.sh
@@ -59,16 +61,6 @@ hn_main() {
     hn_module_banner
     hn_render_columns "$left_file" "$right_file"
     printf '\n'
-
-    # Interactive menu: real TTY only, configured user only, with timeout.
-    if hn_is_true "$SHOW_MENU" && [ -t 0 ] && [ -t 1 ]; then
-        if [ -z "$MENU_USER" ] || [ "$(hn_login_user)" = "$MENU_USER" ]; then
-            hn_menu
-        fi
-    fi
 }
-
-# shellcheck source=lib/menu.sh
-. "$HN_LIB_DIR/menu.sh"
 
 hn_main "$@"

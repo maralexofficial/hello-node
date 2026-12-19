@@ -43,9 +43,17 @@ Boolean keys accept `true`, `yes`, `1` or `on`; anything else is false.
 | `SHOW_SERVICES` | `true` | Failed-services line inside health |
 | `SHOW_LAST_LOGIN` | `true` | Previous login (date/time + source) in the pinboard SSH block |
 | `SHOW_PINBOARD` | `true` | Right-hand pinboard column |
-| `SHOW_MENU` | `true` | Interactive menu on a real TTY |
-| `MENU_TIMEOUT` | `10` | Seconds to answer the menu prompt |
-| `MENU_USER` | empty | Login render + menu only for this user (empty = every interactive login user) |
+| `SHOW_MAIL` | `true` | Mail status line under System (spool existence/size only) |
+| `RENDER_USER` | empty | Login render only for this user (empty = every interactive login user) |
+
+`MENU_USER` is the deprecated alias of `RENDER_USER` (from before
+the interactive menu was removed): it is still read when
+`RENDER_USER` is unset, `RENDER_USER` wins when both are set, and
+install/update migrate the config (`MENU_USER` renamed to
+`RENDER_USER`, obsolete `SHOW_MENU`/`MENU_TIMEOUT` lines dropped).
+The mail spool is `$MAIL` when it is a plain absolute path, else
+`/var/mail/<login-user>`; only existence and size are checked,
+mail content is never read.
 
 ## Thresholds (percent)
 
@@ -74,7 +82,15 @@ no network access is involved.
 
 The banner is rendered full-width above the two columns; the
 columns span the whole terminal width (left column ~55%, pinboard
-right). The render runs from the `/etc/profile.d/hello-node.sh`
+right). Two columns are used only when the terminal is at least
+`LAYOUT_MIN_WIDTH` wide **and** the content really fits: left
+column need (content width, clamped 48–76) + divider + pinboard
+need (clamped 36–52) must not exceed the terminal width,
+otherwise the render is single-column with the pinboard below.
+No rendered line ever exceeds the terminal width, so nothing
+wraps across the column boundary. A banner wider than the
+terminal falls back to the plain `HEADER_TEXT` instead of
+wrapping line by line (without a text, banner lines truncate). The render runs from the `/etc/profile.d/hello-node.sh`
 login snippet in interactive login shells, where the terminal
 size is known (`pam_motd` runs before sshd allocates the pty and
 with an empty environment, so no width exists there). Terminal
@@ -88,7 +104,7 @@ session, then `COLUMNS`, then `tput cols`, falling back to 80.
 The login user is derived from the owner of the controlling terminal
 device (falling back to `who am i` / `logname` from utmp, then the real
 uid) — never from the `USER` environment variable, which is
-spoofable. The profile.d snippet gates the render on `MENU_USER`
+spoofable. The profile.d snippet gates the render on `RENDER_USER`
 by reading it from the config as data and comparing it with
 `id -un`. The previous login (the current
 session is skipped) is read from wtmp via `last`; with no earlier entry

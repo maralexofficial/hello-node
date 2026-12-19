@@ -25,8 +25,11 @@ Options:
               (10-uname, /etc/motd, /etc/motd.static) so only
               hello-node shows, and disable SSH's own last-login
               line via an sshd drop-in (PrintLastLog no), since
-              hello-node shows the last login in the pinboard.
-              Without --yes, both happen only after an interactive
+              hello-node shows the last login in the pinboard, and
+              comment out pam_mail in /etc/pam.d/sshd (backed up,
+              restored on uninstall), since hello-node shows the
+              mail status in the System block. Without --yes,
+              these happen only after an interactive
               prompt; without a terminal they are skipped and noted.
   --help, -h  Show this help.
 

@@ -25,9 +25,8 @@ SHOW_UPDATES=true
 SHOW_SERVICES=true
 SHOW_LAST_LOGIN=true
 SHOW_PINBOARD=true
-SHOW_MENU=true
-MENU_TIMEOUT=10
-# MENU_USER="demo"                 # login render + menu only for this user
+SHOW_MAIL=true
+# RENDER_USER="demo"               # login render only for this user
 #                                  # (empty = every interactive login user)
 
 # --- Resource thresholds (percent) ------------------------------------------

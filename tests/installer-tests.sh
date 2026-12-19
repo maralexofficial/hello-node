@@ -103,3 +103,6 @@ cat "$TMP/bootstrap.out"
 # SSH PrintLastLog drop-in tests live in their own file.
 # shellcheck source=tests/installer-sshd-tests.sh
 . tests/installer-sshd-tests.sh
+# pam_mail + config migration tests live in their own file.
+# shellcheck source=tests/installer-pam-tests.sh
+. tests/installer-pam-tests.sh
