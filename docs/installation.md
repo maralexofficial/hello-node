@@ -107,16 +107,15 @@ The installer:
   overwritten. `--yes` consents non-interactively; without a terminal
   and without `--yes` nothing is written and it is noted instead.
   Only offered where `sshd_config.d` exists,
-- offers to disable pam_mail's "You have new mail." line, since
-  hello-node shows the mail status in the System block: with
-  consent it comments the active `pam_mail` line(s) in
-  `/etc/pam.d/sshd` out, backing the original up to
+- always disables pam_mail's "You have new mail." line, since
+  hello-node shows the mail status in the System block: it
+  comments the active `pam_mail` line(s) in `/etc/pam.d/sshd`
+  out without a consent prompt, backing the original up to
   `/etc/hello-node/backups/pam-mail-YYYYMMDD-HHMMSS/` with a
   manifest (hashes of original and modified content). Everything
   else in the file stays byte-equal; a symlinked pam file is
-  left alone. `--yes` consents non-interactively; without a
-  terminal and without `--yes` pam_mail is kept exactly as found
-  and noted instead (the default never touches PAM silently).
+  left alone and noted. `--keep-pam-mail` opts out and keeps
+  pam_mail's notice.
 - migrates obsolete config keys: `MENU_USER` is renamed to
   `RENDER_USER` (when both exist, `RENDER_USER` wins and the
   alias line is dropped) and `SHOW_MENU`/`MENU_TIMEOUT` lines
@@ -154,8 +153,9 @@ Backups (update, MOTD cleanup, foreign files) are pruned to the
 newest 5 per type; backup directories are mode `700`.
 `bash update.sh --yes` behaves like the installer's `--yes` (consent
 to a figlet apt install when a font is configured, to backing up
-and disabling Debian MOTD leftovers if they reappeared, to the
-SSH `PrintLastLog` drop-in and to disabling pam_mail).
+and disabling Debian MOTD leftovers if they reappeared and to
+the SSH `PrintLastLog` drop-in; pam_mail is disabled by
+default either way, `--keep-pam-mail` opts out).
 
 ## Uninstall
 

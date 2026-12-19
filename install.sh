@@ -9,10 +9,11 @@
 set -eu
 
 HN_YES=0
+HN_KEEP_PAM_MAIL=0
 
 hn_install_usage() {
     cat <<'EOF'
-Usage: sudo bash install.sh [--yes] [--help]
+Usage: sudo bash install.sh [--yes] [--keep-pam-mail] [--help]
 
 Installs hello-node (profile.d login snippet, collector, systemd
 timer) and creates
@@ -25,12 +26,16 @@ Options:
               (10-uname, /etc/motd, /etc/motd.static) so only
               hello-node shows, and disable SSH's own last-login
               line via an sshd drop-in (PrintLastLog no), since
-              hello-node shows the last login in the pinboard, and
-              comment out pam_mail in /etc/pam.d/sshd (backed up,
-              restored on uninstall), since hello-node shows the
-              mail status in the System block. Without --yes,
-              these happen only after an interactive
-              prompt; without a terminal they are skipped and noted.
+              hello-node shows the last login in the pinboard.
+              Without --yes, these happen only after an
+              interactive prompt; without a terminal they are
+              skipped and noted.
+  --keep-pam-mail
+              Keep pam_mail's "You have new mail." line. By
+              default the installer always comments pam_mail
+              out of /etc/pam.d/sshd (backed up with a manifest,
+              restored on uninstall), since hello-node shows
+              the mail status in the System block.
   --help, -h  Show this help.
 
 Remote install/update goes through bootstrap.sh (latest stable
@@ -45,11 +50,12 @@ EOF
 for arg in "$@"; do
     case "$arg" in
         --yes|-y) HN_YES=1 ;;
+        --keep-pam-mail) HN_KEEP_PAM_MAIL=1 ;;
         --help|-h) hn_install_usage; exit 0 ;;
         *) printf 'Unknown argument: %s\n' "$arg" >&2; hn_install_usage >&2; exit 2 ;;
     esac
 done
-export HN_YES
+export HN_YES HN_KEEP_PAM_MAIL
 
 # Local-tree guard: without scripts/install-common.sh next to us
 # there is nothing safe to run. Downloading is bootstrap.sh's job

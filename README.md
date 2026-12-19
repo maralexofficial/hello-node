@@ -41,7 +41,8 @@ example configs (including a Maralex-branded one) are only examples.
   the cache.
 - **Mail status** under System ("You have new mail" / "No new mail",
   spool existence/size only, content is never read). The installer
-  offers to disable pam_mail's own notice before the render.
+  always disables pam_mail's own notice before the render
+  (`--keep-pam-mail` opts out).
 - **Content-aware layout:** two columns only when left column +
   pinboard + divider really fit the terminal; otherwise clean
   single column, pinboard below, nothing wraps. A banner wider

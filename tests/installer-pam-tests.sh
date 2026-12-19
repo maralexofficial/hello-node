@@ -9,15 +9,15 @@ seed_pam() {
         > "$1/etc/pam.d/sshd"
 }
 
-# No TTY + no --yes: noted, file unchanged (default keeps pam_mail).
+# No TTY + no --yes: pam_mail disabled by default, no prompt.
 export DESTDIR="$TMP/root-pam1"
 seed_pam "$DESTDIR"
 out="$(bash install.sh 2>/dev/null)"
-case "$out" in *'pam_mail will keep printing'*)
-    ok "pam_mail: no consent noted" ;;
-    *) bad "pam_mail: no consent noted" ;; esac
-check "pam_mail: unchanged without consent" \
-    grep -qFx 'session optional pam_mail.so standard noenv # [1]' \
+case "$out" in *'Disabled pam_mail'*)
+    ok "pam_mail: disabled by default without consent" ;;
+    *) bad "pam_mail: disabled by default without consent" ;; esac
+check "pam_mail: line commented out by default" \
+    grep -qFx '#session optional pam_mail.so standard noenv # [1]' \
     "$DESTDIR/etc/pam.d/sshd"
 unset DESTDIR
 
@@ -65,12 +65,14 @@ check "pam_mail: foreign change kept" \
     grep -qx '# admin edit' "$DESTDIR/etc/pam.d/sshd"
 unset DESTDIR
 
-# Interactive no: nothing written.
+# --keep-pam-mail opt-out: nothing written, noted.
 export DESTDIR="$TMP/root-pam4"
 seed_pam "$DESTDIR"
-printf 'n\nn\nn\n' > "$TMP/tty-pam-no"
-HELLO_NODE_TTY="$TMP/tty-pam-no" bash install.sh >/dev/null 2>&1
-check "pam_mail: interactive no writes nothing" \
+out="$(bash install.sh --keep-pam-mail 2>/dev/null)"
+case "$out" in *'Keeping pam_mail mail notice (--keep-pam-mail)'*)
+    ok "pam_mail: keep opt-out noted" ;;
+    *) bad "pam_mail: keep opt-out noted" ;; esac
+check "pam_mail: keep opt-out writes nothing" \
     grep -qFx 'session optional pam_mail.so standard noenv # [1]' \
     "$DESTDIR/etc/pam.d/sshd"
 unset DESTDIR

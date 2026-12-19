@@ -23,16 +23,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
   new mail", `SHOW_MAIL` toggle, default on): only the spool's
   existence/size is stat'ed (`$MAIL` as a plain absolute path,
   else `/var/mail/<login-user>`), content is never read.
-- Installer consent offer to disable pam_mail's "You have new
-  mail." line before the render (same pattern as the SSH
-  `PrintLastLog` drop-in): with consent the active `pam_mail`
-  line(s) in `/etc/pam.d/sshd` are commented out, the original
-  is backed up with a hash manifest under
-  `/etc/hello-node/backups/pam-mail-*/`, and uninstall restores
-  it only when the file still matches what the installer wrote
-  (foreign changes are kept and noted, never overwritten).
-  Without consent (no terminal, no `--yes`) PAM is left exactly
-  as found and noted — the default never touches PAM silently.
+- The installer always disables pam_mail's "You have new
+  mail." line before the render (the mail status is integrated
+  in the System block; `--keep-pam-mail` opts out): the active
+  `pam_mail` line(s) in `/etc/pam.d/sshd` are commented out
+  without a consent prompt, the original is backed up with a
+  hash manifest under `/etc/hello-node/backups/pam-mail-*/`,
+  and uninstall restores it only when the file still matches
+  what the installer wrote (foreign changes are kept and
+  noted, never overwritten).
 
 ### Fixed
 

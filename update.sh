@@ -9,10 +9,11 @@
 set -eu
 
 HN_YES=0
+HN_KEEP_PAM_MAIL=0
 
 hn_update_usage() {
     cat <<'EOF'
-Usage: sudo bash update.sh [--yes] [--help]
+Usage: sudo bash update.sh [--yes] [--keep-pam-mail] [--help]
 
 Updates an existing hello-node installation. The legacy
 /etc/update-motd.d/50-hello-node entry is migrated away (backed
@@ -25,11 +26,17 @@ is printed.
 
 Options:
   --yes, -y   Consent without prompts: figlet apt install when a
-              font is configured, MOTD-leftover cleanup, the SSH
-              PrintLastLog drop-in and disabling pam_mail in
-              /etc/pam.d/sshd (see docs/installation.md).
-              Without --yes these need an interactive prompt and
-              are skipped + noted when there is no terminal.
+              font is configured, MOTD-leftover cleanup and the
+              SSH PrintLastLog drop-in (see
+              docs/installation.md). Without --yes these need an
+              interactive prompt and are skipped + noted when
+              there is no terminal.
+  --keep-pam-mail
+              Keep pam_mail's "You have new mail." line. By
+              default pam_mail is always commented out of
+              /etc/pam.d/sshd (backed up, restored on
+              uninstall), since hello-node shows the mail
+              status in the System block.
   --help, -h  Show this help.
 
 Remote install/update goes through bootstrap.sh (latest stable
@@ -44,11 +51,12 @@ EOF
 for arg in "$@"; do
     case "$arg" in
         --yes|-y) HN_YES=1 ;;
+        --keep-pam-mail) HN_KEEP_PAM_MAIL=1 ;;
         --help|-h) hn_update_usage; exit 0 ;;
         *) printf 'Unknown argument: %s\n' "$arg" >&2; hn_update_usage >&2; exit 2 ;;
     esac
 done
-export HN_YES
+export HN_YES HN_KEEP_PAM_MAIL
 
 # Local-tree guard: without scripts/install-common.sh next to us
 # there is nothing safe to run. Downloading is bootstrap.sh's job

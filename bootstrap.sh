@@ -54,8 +54,8 @@ declare -a FORWARD_ARGS=()
 usage() {
     cat <<'EOF'
 Usage:
-  bash bootstrap.sh install [--channel stable|dev] [--version vX.Y.Z] [--yes]
-  bash bootstrap.sh update  [--channel stable|dev] [--version vX.Y.Z] [--yes]
+  bash bootstrap.sh install [--channel stable|dev] [--version vX.Y.Z] [--yes] [--keep-pam-mail]
+  bash bootstrap.sh update  [--channel stable|dev] [--version vX.Y.Z] [--yes] [--keep-pam-mail]
 
 Install/update hello-node through the release channel: stable
 runs its installer/updater from the verified release tree, dev
@@ -78,6 +78,9 @@ Source selection:
   --yes, -y        Forwarded to the installer/updater: consent
                    without prompts (figlet apt install, MOTD
                    cleanup, SSH PrintLastLog drop-in).
+  --keep-pam-mail  Forwarded: keep pam_mail's mail notice
+                   (default: always disabled, mail status is
+                   shown in the System block).
 Environment: HELLO_NODE_CHANNEL, HELLO_NODE_VERSION,
 HELLO_NODE_REPOSITORY (owner/repo slug override; default: the
 origin slug of the surrounding git clone, else

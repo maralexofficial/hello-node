@@ -5,10 +5,9 @@
 #
 # hello-node shows the mail status itself (System block), so
 # pam_mail's "You have new mail." line before the render is
-# redundant. Offer to comment the pam_mail line(s) out of
-# /etc/pam.d/sshd, with the same consent pattern as the SSH
-# PrintLastLog drop-in. Default without consent: pam_mail is
-# left exactly as found and the note says so. The original
+# redundant. The installer therefore comments the pam_mail
+# line(s) out of /etc/pam.d/sshd by default, without a consent
+# prompt (opt out with --keep-pam-mail). The original
 # file is backed up with a manifest (hashes of original and
 # modified content); uninstall restores it only when the
 # current file still matches what the installer wrote, so
@@ -60,25 +59,21 @@ hn_disable_pam_mail() {
     hn_prune_backups pam-mail
 }
 
+# Standard behavior, always: pam_mail is disabled (the mail
+# status is integrated in the System block). Only the explicit
+# --keep-pam-mail opt-out leaves it alone.
 hn_maybe_disable_pam_mail() {
+    if [ "${HN_KEEP_PAM_MAIL:-0}" = "1" ]; then
+        printf 'Keeping pam_mail mail notice (--keep-pam-mail).\n'
+        return 0
+    fi
     if [ -L "$HN_PAM_SSHD" ]; then
         printf 'Note: %s is a symlink; leaving pam_mail alone.\n' \
             "$HN_PAM_SSHD"
         return 0
     fi
     hn_pam_mail_active || return 0
-    local rc=0
-    hn_ask_yes "hello-node shows the mail status itself. Disable pam_mail's 'You have new mail.' line in $HN_PAM_SSHD?" || rc=$?
-    case "$rc" in
-        0) hn_disable_pam_mail || true ;;
-        1) printf 'Keeping pam_mail mail notice.\n' ;;
-        *)
-            printf 'Note: pam_mail will keep printing its mail notice\n'
-            printf 'before the hello-node render. Re-run interactively\n'
-            printf 'or with --yes to disable it (backed up, restorable\n'
-            printf 'on uninstall).\n'
-            ;;
-    esac
+    hn_disable_pam_mail || true
 }
 
 # Restore the backed-up pam file during uninstall (consent like
