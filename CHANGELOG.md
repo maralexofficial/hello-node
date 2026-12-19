@@ -6,6 +6,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Two-column layout under `pam_motd`: terminal width detection
+  now probes all ancestor fds, not only stdin/stdout/stderr.
+  sshd holds the login pty (master `/dev/pts/ptmx`, slave
+  `/dev/pts/N`) on higher fds while its stdio is the network
+  socket, so the width fell back to 80 and wide terminals
+  rendered single-column with the pinboard below.
+- Banner keeps a one-column margin on the aligned edge so
+  figlet glyphs starting in column 0 no longer look clipped
+  against the terminal window edge.
+
 ### Changed
 
 - Code guard thresholds lowered to warn 250 / fail 400 lines

@@ -119,20 +119,25 @@ if (
 else bad "layout: width order tty/COLUMNS/tput, proportional left"; fi
 
 # --- Ancestor pty: pam_motd without controlling terminal -----------------------
-# Fake proc tree: $$ -> 4242 (fd/0 = /dev/pts/99) -> 1. stty is
-# stubbed at the hn_stty_width seam; the walk itself is real.
+# Fake proc tree like real sshd under pam_motd: $$ -> 4242 -> 1,
+# ancestor stdio is not a tty, pty master on fd/3 (/dev/pts/ptmx),
+# slave on fd/7 (/dev/pts/99). stty stubbed at hn_stty_width seam;
+# the walk itself is real. Regression: probing only fd 0/1/2
+# missed the pty and fell back to 80 (single column).
 mkdir -p "$TMP/proc/$$" "$TMP/proc/4242/fd"
 printf 'Name:\ttest\nPPid:\t4242\n' > "$TMP/proc/$$/status"
 printf 'Name:\tsshd\nPPid:\t1\n' > "$TMP/proc/4242/status"
-ln -s /dev/pts/99 "$TMP/proc/4242/fd/0"
+ln -s /dev/null "$TMP/proc/4242/fd/0"
 ln -s /dev/null "$TMP/proc/4242/fd/1"
+ln -s /dev/pts/ptmx "$TMP/proc/4242/fd/3"
+ln -s /dev/pts/99 "$TMP/proc/4242/fd/7"
 if (
     . src/lib/config.sh; . src/lib/colors.sh; . src/lib/layout.sh
     export HELLO_NODE_PROC_DIR="$TMP/proc"
-    hn_stty_width() { [ "$1" = "/dev/pts/99" ] && printf '110' || return 1; }
-    [ "$(hn_ancestor_tty_width)" = "110" ] &&
+    hn_stty_width() { [ "$1" = "/dev/pts/99" ] && printf '200' || return 1; }
+    [ "$(hn_ancestor_tty_width)" = "200" ] &&
     hn_tty_width() { return 1; }
-    [ "$(COLUMNS=80 hn_terminal_width)" = "110" ]
+    [ "$(COLUMNS=80 hn_terminal_width)" = "200" ]
 ); then ok "layout: ancestor pty width beats COLUMNS (pam_motd)"
 else bad "layout: ancestor pty width beats COLUMNS (pam_motd)"; fi
 
@@ -158,7 +163,7 @@ printf 'HEADER_TEXT="BRAND"\nHEADER_ALIGN=sideways\n' > "$TMP/alignconfig"
 out="$(HELLO_NODE_CONFIG="$TMP/alignconfig" HELLO_NODE_DEMO=1 COLUMNS=120 \
     bash src/hello-node 2>/dev/null)"
 banner_line="$(printf '%s\n' "$out" | grep 'BRAND' | head -n 1)"
-case "$banner_line" in 'BRAND'*) ok "HEADER_ALIGN invalid falls back to left" ;;
+case "$banner_line" in ' BRAND'*) ok "HEADER_ALIGN invalid falls back to left, 1-col margin" ;;
     *) bad "HEADER_ALIGN invalid falls back to left" ;; esac
 
 # --- Wide (200) two columns span width; narrow (80) single column ---------------

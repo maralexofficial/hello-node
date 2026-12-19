@@ -73,11 +73,16 @@ hn_tty_width() {
 
 # pam_motd may run without a controlling terminal at all
 # (/dev/tty unavailable), while an ancestor process (the sshd
-# session) still holds the login pty. Walk up the process tree
-# (bounded) and probe ancestor stdin/stdout/stderr devices.
+# session) still holds the login pty. That pty is NOT on the
+# ancestor's stdin/stdout/stderr (those are the network socket);
+# sshd holds master (/dev/pts/ptmx) and slave (/dev/pts/N) on
+# higher fds. Walk up the process tree (bounded) and probe all
+# ancestor fds (bounded), slave devices first: opening the
+# master via /proc yields a fresh pty with size 0, which the
+# width validation rejects, so it is only a last resort.
 # HELLO_NODE_PROC_DIR overrides /proc for tests, same rules.
 hn_ancestor_tty_width() {
-    local proc="/proc" pid="$$" depth=0 ppid line fd target
+    local proc="/proc" pid="$$" depth=0 ppid line fdpath fd target pass count
     if hn_allow_overrides && [ -n "${HELLO_NODE_PROC_DIR:-}" ]; then
         proc="$HELLO_NODE_PROC_DIR"
     fi
@@ -91,13 +96,24 @@ hn_ancestor_tty_width() {
         done 2>/dev/null < "$proc/$pid/status"
         case "$ppid" in ''|*[!0-9]*|0|1) return 1 ;; esac
         pid="$ppid"
-        for fd in 0 1 2; do
-            target="$(readlink "$proc/$pid/fd/$fd" 2>/dev/null)" || continue
-            case "$target" in
-                /dev/pts/*|/dev/tty[0-9]*|/dev/ttyS[0-9]*|/dev/console)
-                    hn_stty_width "$target" && return 0
-                    ;;
-            esac
+        for pass in 1 2; do
+            count=0
+            for fdpath in "$proc/$pid/fd/"*; do
+                count=$((count + 1))
+                [ "$count" -gt 128 ] && break
+                fd="${fdpath##*/}"
+                case "$fd" in ''|*[!0-9]*) continue ;; esac
+                target="$(readlink "$fdpath" 2>/dev/null)" || continue
+                if [ "$pass" -eq 1 ]; then
+                    case "$target" in
+                        /dev/pts/[0-9]*|/dev/tty[0-9]*|/dev/ttyS[0-9]*|/dev/console)
+                            hn_stty_width "$target" && return 0
+                            ;;
+                    esac
+                elif [ "$target" = "/dev/pts/ptmx" ]; then
+                    hn_stty_width "$fdpath" && return 0
+                fi
+            done
         done
     done
     return 1

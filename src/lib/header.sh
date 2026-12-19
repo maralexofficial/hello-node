@@ -22,14 +22,17 @@ hn_module_banner() {
     mapfile -t lines < <(hn_banner_lines)
     [ "${#lines[@]}" -gt 0 ] || return 0
 
+    # One-column margin on the aligned edge: figlet glyphs that
+    # start in column 0 (e.g. slant) otherwise sit flush against
+    # the terminal window edge and look clipped.
     local width line len pad
     width="$(hn_terminal_width)"
     for line in "${lines[@]}"; do
-        line="$(hn_truncate_visible "$line" "$width")"
-        pad=0
+        line="$(hn_truncate_visible "$line" $((width - 1)))"
+        pad=1
         if [ "$HEADER_ALIGN" = "right" ]; then
             len="$(hn_visible_len "$line")"
-            pad=$((width - len))
+            pad=$((width - 1 - len))
             [ "$pad" -lt 0 ] && pad=0
         fi
         printf '%*s%s%s%s%s\n' "$pad" '' "$C_BOLD" "$C_ACCENT" \
